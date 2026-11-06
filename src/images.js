@@ -1,6 +1,6 @@
 // High-quality images from Wikimedia Commons (mostly NASA / ESA / ESO, public domain or CC BY).
-// They load directly from Wikimedia. Run `npm run images` to download local copies into
-// public/img/ so the site works fully offline / without hot-linking.
+// Local copies are bundled in public/img/ so lessons do not depend on Wikimedia hot-linking.
+// Run `npm run images` to refresh them; source and attribution links stay on Commons.
 import { LOCAL_IMAGES } from './images-local.js';
 
 export const IMAGES = {

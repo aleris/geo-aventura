@@ -128,15 +128,16 @@ const solarSystem = {
   </div>
   <p class="tiny muted">Centura de asteroizi (punctată) se află între Marte și Jupiter. Distanțele și mărimile nu sunt la scară.</p>
 </div>`,
-  mount(root) {
+  mount(root, state = {}, save = () => {}) {
     const info = root.querySelector('.solar-info');
     const svg = root.querySelector('svg');
     const pause = root.querySelector('.pause-btn');
     pause.addEventListener('click', () => {
       if (svg.animationsPaused()) { svg.unpauseAnimations(); pause.textContent = '⏸ Oprește'; }
       else { svg.pauseAnimations(); pause.textContent = '▶ Pornește'; }
+      state.paused = svg.animationsPaused(); save();
     });
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { svg.pauseAnimations(); pause.textContent = '▶ Pornește'; }
+    if (state.paused ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { svg.pauseAnimations(); pause.textContent = '▶ Pornește'; }
     const highlight = (id) => {
       svg.classList.add('has-sel');
       root.querySelectorAll('[data-body]').forEach((b) => b.classList.toggle('sel', b.dataset.body === id));
@@ -144,6 +145,7 @@ const solarSystem = {
       root.querySelectorAll('.solar-chips [data-planet]').forEach((c) => c.classList.toggle('active', c.dataset.planet === id));
     };
     const show = (id) => {
+      state.planet = id; save();
       highlight(id);
       info.textContent = '';
       if (id === 'sun') {
@@ -164,6 +166,7 @@ const solarSystem = {
       el.addEventListener('click', () => show(el.dataset.planet));
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(el.dataset.planet); } });
     });
+    if (state.planet === 'sun' || PLANETS.some((p) => p.id === state.planet)) show(state.planet);
   },
 };
 
@@ -443,6 +446,7 @@ export function mountWorldGrid(svg, { onPick, showHover = true } = {}) {
     svg.addEventListener('pointerleave', () => { hover.style.display = 'none'; });
   }
   svg.addEventListener('click', (e) => {
+    if (svg.closest('.locked')) return;
     const { lat, lon } = toCoord(e);
     pick.style.display = '';
     pick.setAttribute('transform', `translate(${X(lon)} ${Y(lat)})`);
@@ -464,15 +468,24 @@ const coordExplorer = {
   <p class="explorer-out card-soft">🧭 Mișcă degetul sau mouse-ul pe hartă. Apasă ca să afli coordonatele unui loc!</p>
   <p class="tiny muted">Exemplu: București se află la aproximativ <b>44° N, 26° E</b>.</p>
 </div>`,
-  mount(root) {
+  mount(root, state = {}, save = () => {}) {
     const out = root.querySelector('.explorer-out');
+    const show = (lat, lon) => {
+      state.picked = { lat, lon }; save();
+      const ns = lat > 0 ? 'emisfera nordică' : lat < 0 ? 'emisfera sudică' : 'chiar pe Ecuator';
+      const ev = lon > 0 && lon < 180 ? 'emisfera estică' : lon < 0 && lon > -180 ? 'emisfera vestică' : 'pe meridianul 0° sau 180°';
+      out.textContent = `📍 ${fmtCoord(lat, lon)} — ${ns}, ${ev}`;
+    };
     mountWorldGrid(root.querySelector('svg'), {
-      onPick(lat, lon) {
-        const ns = lat > 0 ? 'emisfera nordică' : lat < 0 ? 'emisfera sudică' : 'chiar pe Ecuator';
-        const ev = lon > 0 && lon < 180 ? 'emisfera estică' : lon < 0 && lon > -180 ? 'emisfera vestică' : 'pe meridianul 0° sau 180°';
-        out.textContent = `📍 ${fmtCoord(lat, lon)} — ${ns}, ${ev}`;
-      },
+      onPick: show,
     });
+    if (state.picked) {
+      const { lat, lon } = state.picked;
+      const pick = root.querySelector('.wg-pick');
+      pick.style.display = '';
+      pick.setAttribute('transform', `translate(${X(lon)} ${Y(lat)})`);
+      show(lat, lon);
+    }
   },
 };
 

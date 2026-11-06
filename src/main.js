@@ -3,6 +3,7 @@ import { IMAGES, imageUrl, commonsPage } from './images.js';
 import { VISUALS, worldGridSvg, mountWorldGrid, fmtCoord } from './visuals.js';
 import * as S from './store.js';
 import { startStars, confetti, sfx } from './fx.js';
+import { readPage, savePage, clearProfile } from './session.js';
 
 const app = document.getElementById('app');
 
@@ -28,6 +29,52 @@ function render(...nodes) {
   app.querySelector('h1, h2')?.focus?.({ preventScroll: true });
 }
 
+/* ---------- hash routes work on static hosts without rewrite rules ---------- */
+function pageKey(path) { return `${S.current().id}/${path}`; }
+
+function setRoute(path, replace = false) {
+  const hash = path === 'profiles' ? '#/profiles' : `#/player/${S.current().id}/${path}`;
+  if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+}
+
+function showRoute() {
+  document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+  const parts = location.hash.slice(1).split('/').filter(Boolean);
+  if (parts.length === 1 && parts[0] === 'profiles') return screenProfiles();
+  if (!parts.length) {
+    setRoute(S.current() ? 'home' : 'profiles', true);
+    return showRoute();
+  }
+  const [prefix, profileId, page, id, step] = parts;
+  if (prefix !== 'player' || !S.profiles().some((p) => p.id === profileId)) {
+    setRoute(S.current() ? 'home' : 'profiles', true);
+    return showRoute();
+  }
+  S.selectProfile(profileId);
+  if (parts.length === 3 && page === 'home') return screenHome();
+  const idx = AREAS.findIndex((a) => a.id === id);
+  if (idx >= 0 && S.areaUnlocked(S.current(), idx)) {
+    if (parts.length === 4 && page === 'area') return screenArea(idx);
+    if (parts.length === 5 && page === 'lesson' && /^\d+$/.test(step) && Number(step) < AREAS[idx].lessons.length) return screenLesson(idx, Number(step));
+  }
+  if (parts.length === 4 && (page === 'quiz' || page === 'results')) {
+    const levelParts = id.split('-');
+    const [aid, level] = levelParts;
+    const ai = AREAS.findIndex((a) => a.id === aid);
+    const allowed = id === 'final' ? S.finalUnlocked(S.current()) : levelParts.length === 2 && ai >= 0 && /^(0|[1-9]\d*)$/.test(level) && Number(level) < AREAS[ai].levels.length && S.levelUnlocked(S.current(), ai, Number(level));
+    if (allowed) {
+      const st = readPage(pageKey(`quiz/${id}`));
+      if (st && st.id === id && Array.isArray(st.qs) && st.qs.length && Number.isInteger(st.i) && st.i >= 0 && st.i <= st.qs.length) {
+        if (st.result) return renderResults(st);
+        if (page === 'quiz' && st.i < st.qs.length) return renderQuestion(st);
+      }
+      if (page === 'quiz') return startQuiz(id);
+    }
+  }
+  setRoute('home', true);
+  screenHome();
+}
+
 // In quizzes the caption (which may name the answer) stays hidden until the question is answered.
 function figure(key, { small = false, quiz = false } = {}) {
   const meta = IMAGES[key];
@@ -44,7 +91,11 @@ function visual(key) {
   const v = VISUALS[key];
   if (!v) return null;
   const box = el('div', { class: 'visual', html: v.html() });
-  if (v.mount) queueMicrotask(() => v.mount(box));
+  if (v.mount) {
+    const stateKey = pageKey(`${location.hash}/visual/${key}`);
+    const state = readPage(stateKey) || {};
+    queueMicrotask(() => v.mount(box, state, () => savePage(stateKey, state)));
+  }
   return box;
 }
 
@@ -72,18 +123,22 @@ function topBar(back) {
 
 /* ================= PROFILES ================= */
 function screenProfiles() {
+  setRoute('profiles');
+  const draft = readPage('profiles/draft') || { name: '', avatar: S.AVATARS[0] };
   const list = S.profiles();
-  let avatar = S.AVATARS[0];
-  const input = el('input', { type: 'text', maxlength: 20, placeholder: 'Numele tău', 'aria-label': 'Numele tău', autocomplete: 'off' });
+  let avatar = S.AVATARS.includes(draft.avatar) ? draft.avatar : S.AVATARS[0];
+  const input = el('input', { type: 'text', maxlength: 20, placeholder: 'Numele tău', 'aria-label': 'Numele tău', autocomplete: 'off', oninput: () => savePage('profiles/draft', { name: input.value, avatar }) });
+  input.value = draft.name || '';
   const pick = el('div', { class: 'avatar-pick', role: 'radiogroup', 'aria-label': 'Alege un avatar' },
-    S.AVATARS.map((a, i) => el('button', {
-      type: 'button', class: 'av' + (i === 0 ? ' sel' : ''), role: 'radio', 'aria-checked': i === 0 ? 'true' : 'false',
-      onclick: (e) => { avatar = a; pick.querySelectorAll('.av').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-checked', 'false'); }); e.currentTarget.classList.add('sel'); e.currentTarget.setAttribute('aria-checked', 'true'); },
+    S.AVATARS.map((a) => el('button', {
+      type: 'button', class: 'av' + (a === avatar ? ' sel' : ''), role: 'radio', 'aria-checked': a === avatar ? 'true' : 'false',
+      onclick: (e) => { avatar = a; savePage('profiles/draft', { name: input.value, avatar }); pick.querySelectorAll('.av').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-checked', 'false'); }); e.currentTarget.classList.add('sel'); e.currentTarget.setAttribute('aria-checked', 'true'); },
     }, a)));
   const form = el('form', { class: 'card new-profile', onsubmit: (e) => {
     e.preventDefault();
     const p = S.createProfile(input.value, avatar);
     if (!p) { input.classList.add('shake'); input.focus(); setTimeout(() => input.classList.remove('shake'), 500); return; }
+    savePage('profiles/draft', null);
     sfx('level'); screenHome();
   } },
   el('h3', {}, '✨ Jucător nou'), input, pick, el('button', { class: 'btn primary', type: 'submit' }, 'Începe aventura! 🚀'));
@@ -102,7 +157,7 @@ function screenProfiles() {
             el('span', { class: 'avatar big' }, p.avatar),
             el('span', { class: 'name' }, p.name),
             el('span', { class: 'muted small' }, `${r.icon} ${r.name} · ${pts} XP`)),
-          el('button', { class: 'link danger', onclick: () => confirmBox(`Ștergi profilul „${p.name}”? Tot progresul lui se pierde.`, () => { S.deleteProfile(p.id); screenProfiles(); }) }, 'Șterge'));
+          el('button', { class: 'link danger', onclick: () => confirmBox(`Ștergi profilul „${p.name}”? Tot progresul lui se pierde.`, () => { clearProfile(p.id); S.deleteProfile(p.id); screenProfiles(); }) }, 'Șterge'));
       }))) : null,
     form,
   );
@@ -123,6 +178,7 @@ function confirmBox(text, ok) {
 function screenHome() {
   const p = S.current();
   if (!p) return screenProfiles();
+  setRoute('home');
   const nodes = AREAS.map((a, idx) => {
     const unlocked = S.areaUnlocked(p, idx);
     const done = S.areaComplete(p, a);
@@ -162,7 +218,7 @@ function screenHome() {
       el('h3', {}, '⚙️ Setări'),
       el('div', { class: 'row wrap' },
         el('button', { class: 'btn', onclick: () => { sfx('click'); screenProfiles(); } }, '👥 Schimbă jucătorul'),
-        el('button', { class: 'btn danger', onclick: () => confirmBox(`Resetezi tot progresul lui ${p.name}? Vei putea juca totul din nou de la început.`, () => { S.resetProfile(p.id); screenHome(); }) }, '🔄 Resetează progresul'))),
+        el('button', { class: 'btn danger', onclick: () => confirmBox(`Resetezi tot progresul lui ${p.name}? Vei putea juca totul din nou de la început.`, () => { clearProfile(p.id); S.resetProfile(p.id); screenHome(); }) }, '🔄 Resetează progresul'))),
     el('footer', { class: 'foot tiny muted' }, 'Imagini: NASA, ESA, ESO și autori de pe Wikimedia Commons (vezi sursa sub fiecare imagine).'),
   );
 }
@@ -182,6 +238,7 @@ function badgesSection(p) {
 function screenArea(idx) {
   const p = S.current();
   const a = AREAS[idx];
+  setRoute(`area/${a.id}`);
   const read = p.lessons.includes(a.id);
   render(
     topBar(screenHome),
@@ -206,6 +263,7 @@ function screenArea(idx) {
 function screenLesson(idx, step) {
   const a = AREAS[idx];
   const L = a.lessons[step];
+  setRoute(`lesson/${a.id}/${step}`);
   const last = step === a.lessons.length - 1;
   const finish = () => {
     const p = S.current();
@@ -240,7 +298,9 @@ function questionsFor(id) {
   return shuffle(a.levels[Number(i)].questions);
 }
 
-function startQuiz(id) {
+function startQuiz(id, restart = false) {
+  const saved = readPage(pageKey(`quiz/${id}`));
+  if (!restart && saved && !saved.result && saved.i < saved.qs.length) return renderQuestion(saved);
   const qs = questionsFor(id);
   const st = { id, qs, i: 0, score: 0, correct: 0, streak: 0, bestStreak: 0, hints: 1 };
   renderQuestion(st);
@@ -252,36 +312,43 @@ function quizBack(st) {
   return () => screenArea(idx);
 }
 
+
+function saveQuiz(st) { savePage(pageKey(`quiz/${st.id}`), st); }
 function renderQuestion(st) {
+  setRoute(`quiz/${st.id}`);
+  st.response ||= {};
   const q = st.qs[st.i];
   const body = el('div', { class: 'q-body' });
   const feedback = el('div', { class: 'feedback', 'aria-live': 'assertive' });
-  let answered = false;
-
-  const finish = (ok, usedHint = false) => {
-    if (answered) return;
-    answered = true;
+  const showFeedback = () => {
+    const { ok, gain, message } = st.answer;
     feedback.closest('.question')?.classList.add('answered');
-    if (ok) {
-      st.correct++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
-      let gain = usedHint ? 5 : 10;
-      if (st.streak >= 3 && !usedHint) gain += 5;
-      st.score += gain;
-      sfx('ok');
-      feedback.append(el('div', { class: 'fb ok' },
-        el('b', {}, ['Corect! 🎉', 'Bravo! ⭐', 'Super! 🚀', 'Excelent! 🌟'][Math.floor(Math.random() * 4)]),
-        el('span', { class: 'gain' }, `+${gain} XP${st.streak >= 3 && !usedHint ? ` 🔥 serie de ${st.streak}` : ''}`)));
-    } else {
-      st.streak = 0;
-      sfx('bad');
-      feedback.append(el('div', { class: 'fb bad' }, el('b', {}, 'Nu chiar… 🤔'), correctAnswerText(q)));
-    }
+    feedback.append(ok
+      ? el('div', { class: 'fb ok' }, el('b', {}, message), el('span', { class: 'gain' }, `+${gain} XP${gain === 15 ? ` 🔥 serie de ${st.streak}` : ''}`))
+      : el('div', { class: 'fb bad' }, el('b', {}, 'Nu chiar… 🤔'), correctAnswerText(q)));
     if (q.ex) feedback.append(el('p', { class: 'ex' }, '💡 ', q.ex));
     const last = st.i === st.qs.length - 1;
-    const next = el('button', { class: 'btn primary', onclick: () => { st.i++; last ? renderResults(st) : renderQuestion(st); } }, last ? 'Vezi rezultatul 🏁' : 'Următoarea →');
+    const next = el('button', { class: 'btn primary', onclick: () => {
+      st.i++; st.response = {}; st.answer = null;
+      last ? renderResults(st) : renderQuestion(st);
+    } }, last ? 'Vezi rezultatul 🏁' : 'Următoarea →');
     feedback.append(next);
     hintBtn.disabled = true;
-    next.focus({ preventScroll: false });
+    return next;
+  };
+  const finish = (ok, usedHint = false) => {
+    if (st.answer) return;
+    let gain = 0;
+    if (ok) {
+      st.correct++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
+      gain = usedHint ? 5 : st.streak >= 3 ? 15 : 10;
+      st.score += gain;
+    } else st.streak = 0;
+    st.answer = { ok, gain, message: ['Corect! 🎉', 'Bravo! ⭐', 'Super! 🚀', 'Excelent! 🌟'][Math.floor(Math.random() * 4)] };
+    saveQuiz(st);
+    app.querySelector('.quiz-head > span:last-child').replaceChildren(`⭐ ${st.score} XP`, ...(st.streak >= 2 ? [el('span', { class: 'streak' }, ` 🔥${st.streak}`)] : []));
+    sfx(ok ? 'ok' : 'bad');
+    showFeedback().focus({ preventScroll: false });
     feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
@@ -289,10 +356,12 @@ function renderQuestion(st) {
 
   const builders = { mc: buildMC, tf: buildTF, order: buildOrder, match: buildMatch, point: buildPoint };
   builders[q.t](q, body, finish, hintBtn, st);
+  if (st.answer) showFeedback();
+  saveQuiz(st);
 
   const title = st.id === 'final' ? FINAL.title : (() => { const [aid, i] = st.id.split('-'); const a = AREAS.find((x) => x.id === aid); return `${a.emoji} ${a.levels[i].title}`; })();
   render(
-    topBar(() => confirmBox('Ieși din nivel? Progresul acestei încercări se pierde.', quizBack(st))),
+    topBar(() => confirmBox('Ieși din nivel? Progresul se păstrează în această filă.', quizBack(st))),
     el('div', { class: 'quiz-head' },
       el('span', { class: 'muted' }, title),
       el('span', {}, `⭐ ${st.score} XP`, st.streak >= 2 ? el('span', { class: 'streak' }, ` 🔥${st.streak}`) : null)),
@@ -306,6 +375,7 @@ function renderQuestion(st) {
       body,
       feedback),
   );
+  if (st.answer) feedback.closest('.question').classList.add('answered');
 }
 
 function correctAnswerText(q) {
@@ -318,136 +388,159 @@ function correctAnswerText(q) {
 }
 
 function buildMC(q, body, finish, hintBtn, st) {
-  const opts = shuffle(q.o.map((text, i) => ({ text, ok: i === q.a })));
-  const grid = el('div', { class: 'options' });
-  let usedHint = false;
-  const buttons = opts.map((o, k) => el('button', { class: 'opt', onclick: (e) => {
-    buttons.forEach((b, j) => { b.disabled = true; if (opts[j].ok) b.classList.add('right'); });
-    if (!o.ok) e.currentTarget.classList.add('wrong');
-    finish(o.ok, usedHint);
-  } }, el('span', { class: 'opt-k' }, 'ABCD'[k]), o.text));
+  const r = st.response;
+  r.options ||= shuffle(q.o.map((_, i) => i));
+  r.hidden ||= [];
+  const buttons = r.options.map((index, k) => el('button', { class: 'opt', onclick: () => {
+    if (st.answer) return;
+    r.selected = index;
+    finish(index === q.a, r.usedHint);
+    draw();
+  } }, el('span', { class: 'opt-k' }, 'ABCD'[k]), q.o[index]));
+  const draw = () => {
+    buttons.forEach((button, k) => {
+      const index = r.options[k];
+      button.disabled = !!st.answer || r.hidden.includes(index);
+      button.classList.toggle('gone', r.hidden.includes(index));
+      button.classList.toggle('right', !!st.answer && index === q.a);
+      button.classList.toggle('wrong', !!st.answer && index === r.selected && index !== q.a);
+    });
+    hintBtn.disabled = !!st.answer || st.hints < 1;
+  };
   hintBtn.addEventListener('click', () => {
-    if (st.hints < 1) return;
-    st.hints--; usedHint = true; hintBtn.disabled = true; hintBtn.textContent = '🪄 50/50 (0)';
-    shuffle(buttons.filter((_, j) => !opts[j].ok)).slice(0, 2).forEach((b) => { b.disabled = true; b.classList.add('gone'); });
-    sfx('click');
+    if (st.answer || st.hints < 1) return;
+    st.hints--; r.usedHint = true;
+    r.hidden = shuffle(r.options.filter((index) => index !== q.a)).slice(0, 2);
+    hintBtn.textContent = `🪄 50/50 (${st.hints})`;
+    saveQuiz(st); draw(); sfx('click');
   });
-  grid.append(...buttons);
-  body.append(grid);
+  draw();
+  body.append(el('div', { class: 'options' }, ...buttons));
 }
 
-function buildTF(q, body, finish) {
-  const mk = (val, label) => el('button', { class: 'opt tf', onclick: (e) => {
-    body.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    const ok = val === q.a;
-    e.currentTarget.classList.add(ok ? 'right' : 'wrong');
-    if (!ok) body.querySelector(`[data-v="${q.a}"]`).classList.add('right');
-    finish(ok);
-  }, 'data-v': String(val) }, label);
+function buildTF(q, body, finish, hintBtn, st) {
+  const r = st.response;
+  const draw = () => body.querySelectorAll('button').forEach((button) => {
+    const value = button.dataset.v === 'true';
+    button.disabled = !!st.answer;
+    button.classList.toggle('right', !!st.answer && value === q.a);
+    button.classList.toggle('wrong', !!st.answer && value === r.selected && value !== q.a);
+  });
+  const mk = (val, label) => el('button', { class: 'opt tf', 'data-v': String(val), onclick: () => {
+    if (st.answer) return;
+    r.selected = val; finish(val === q.a); draw();
+  } }, label);
   body.append(el('div', { class: 'options two' }, mk(true, '✅ Adevărat'), mk(false, '❌ Fals')));
+  draw();
 }
 
-function buildOrder(q, body, finish) {
-  let pool = shuffle(q.items);
-  // avoid presenting already-correct order
-  if (pool.every((x, i) => x === q.items[i])) pool = [...pool.slice(1), pool[0]];
-  const chosen = [];
+function buildOrder(q, body, finish, hintBtn, st) {
+  const r = st.response;
+  if (!r.pool) {
+    r.pool = shuffle(q.items);
+    if (r.pool.every((x, i) => x === q.items[i])) r.pool = [...r.pool.slice(1), r.pool[0]];
+  }
+  r.chosen ||= [];
   const slots = el('ol', { class: 'order-slots' });
   const chips = el('div', { class: 'chips' });
-  const check = el('button', { class: 'btn primary', disabled: true, onclick: () => {
-    const ok = chosen.every((x, i) => x === q.items[i]);
-    [...slots.children].forEach((li, i) => li.classList.add(chosen[i] === q.items[i] ? 'right' : 'wrong'));
-    chips.remove(); check.remove(); undo.remove();
-    finish(ok);
+  const check = el('button', { class: 'btn primary', onclick: () => {
+    finish(r.chosen.every((x, i) => x === q.items[i])); draw();
   } }, 'Verifică ✓');
-  const undo = el('button', { class: 'btn', disabled: true, onclick: () => { chosen.pop(); draw(); } }, '↩ Anulează');
+  const undo = el('button', { class: 'btn', onclick: () => { r.chosen.pop(); saveQuiz(st); draw(); } }, '↩ Anulează');
   const draw = () => {
     slots.textContent = '';
-    q.items.forEach((_, i) => slots.append(el('li', { class: chosen[i] ? 'filled' : '' }, chosen[i] || '…')));
+    q.items.forEach((_, i) => slots.append(el('li', { class: (r.chosen[i] ? 'filled' : '') + (st.answer ? r.chosen[i] === q.items[i] ? ' right' : ' wrong' : '') }, r.chosen[i] || '…')));
     chips.textContent = '';
-    pool.filter((x) => !chosen.includes(x)).forEach((x) => chips.append(el('button', { class: 'chip-btn', onclick: () => { chosen.push(x); sfx('click'); draw(); } }, x)));
-    check.disabled = chosen.length !== q.items.length;
-    undo.disabled = chosen.length === 0;
+    r.pool.filter((x) => !r.chosen.includes(x)).forEach((x) => chips.append(el('button', { class: 'chip-btn', onclick: () => { r.chosen.push(x); saveQuiz(st); sfx('click'); draw(); } }, x)));
+    check.disabled = r.chosen.length !== q.items.length;
+    undo.disabled = r.chosen.length === 0;
+    if (st.answer) { chips.remove(); check.remove(); undo.remove(); }
   };
-  draw();
   body.append(el('p', { class: 'small muted' }, 'Apasă pe rând elementele, în ordinea corectă:'), slots, chips, el('div', { class: 'row' }, undo, check));
+  draw();
 }
 
-function buildMatch(q, body, finish) {
-  const lefts = shuffle(q.pairs.map((p) => p[0]));
-  const rights = shuffle(q.pairs.map((p) => p[1]));
+function buildMatch(q, body, finish, hintBtn, st) {
+  const r = st.response;
+  r.lefts ||= shuffle(q.pairs.map((p) => p[0]));
+  r.rights ||= shuffle(q.pairs.map((p) => p[1]));
+  r.pairs ||= {};
   const answer = Object.fromEntries(q.pairs);
-  const pairs = {}; // left -> right
-  let sel = null;
   const colors = ['#f472b6', '#60a5fa', '#fbbf24', '#34d399', '#a78bfa', '#fb923c'];
   const L = el('div', { class: 'match-col' });
   const R = el('div', { class: 'match-col' });
-  const check = el('button', { class: 'btn primary', disabled: true, onclick: () => {
-    let ok = true;
-    L.querySelectorAll('button').forEach((b) => { const good = pairs[b.dataset.k] === answer[b.dataset.k]; ok &&= good; b.classList.add(good ? 'right' : 'wrong'); b.disabled = true; });
-    R.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    // reveal correct pairs
-    const sol = el('ul', { class: 'solution' }, q.pairs.map(([a, b]) => el('li', {}, el('b', {}, a), ' → ', b)));
-    check.replaceWith(sol);
-    finish(ok);
+  const check = el('button', { class: 'btn primary', onclick: () => {
+    finish(q.pairs.every(([left, right]) => r.pairs[left] === right)); draw();
   } }, 'Verifică ✓');
   const draw = () => {
-    const leftOf = Object.fromEntries(Object.entries(pairs).map(([l, r]) => [r, l]));
-    L.querySelectorAll('button').forEach((b) => {
-      const k = b.dataset.k; const ci = lefts.indexOf(k);
-      b.classList.toggle('sel', sel === k);
-      b.style.setProperty('--pc', pairs[k] ? colors[ci % colors.length] : 'transparent');
-      b.classList.toggle('paired', !!pairs[k]);
+    const leftOf = Object.fromEntries(Object.entries(r.pairs).map(([left, right]) => [right, left]));
+    L.querySelectorAll('button').forEach((button) => {
+      const key = button.dataset.k;
+      button.classList.toggle('sel', r.sel === key);
+      button.style.setProperty('--pc', r.pairs[key] ? colors[r.lefts.indexOf(key) % colors.length] : 'transparent');
+      button.classList.toggle('paired', !!r.pairs[key]);
+      button.disabled = !!st.answer;
+      if (st.answer) button.classList.add(r.pairs[key] === answer[key] ? 'right' : 'wrong');
     });
-    R.querySelectorAll('button').forEach((b) => {
-      const l = leftOf[b.dataset.k];
-      b.style.setProperty('--pc', l ? colors[lefts.indexOf(l) % colors.length] : 'transparent');
-      b.classList.toggle('paired', !!l);
+    R.querySelectorAll('button').forEach((button) => {
+      const left = leftOf[button.dataset.k];
+      button.style.setProperty('--pc', left ? colors[r.lefts.indexOf(left) % colors.length] : 'transparent');
+      button.classList.toggle('paired', !!left);
+      button.disabled = !!st.answer;
     });
-    check.disabled = Object.keys(pairs).length !== q.pairs.length;
+    check.disabled = Object.keys(r.pairs).length !== q.pairs.length;
+    if (st.answer && check.parentNode) check.replaceWith(el('ul', { class: 'solution' }, q.pairs.map(([a, b]) => el('li', {}, el('b', {}, a), ' → ', b))));
   };
-  lefts.forEach((k) => L.append(el('button', { class: 'match-btn', 'data-k': k, onclick: () => { sel = sel === k ? null : k; if (pairs[k]) delete pairs[k]; sfx('click'); draw(); } }, k)));
-  rights.forEach((k) => R.append(el('button', { class: 'match-btn', 'data-k': k, onclick: () => {
-    if (!sel) return;
-    for (const [l, r] of Object.entries(pairs)) if (r === k) delete pairs[l];
-    pairs[sel] = k; sel = null; sfx('click'); draw();
-  } }, k)));
-  draw();
+  r.lefts.forEach((key) => L.append(el('button', { class: 'match-btn', 'data-k': key, onclick: () => {
+    r.sel = r.sel === key ? null : key;
+    delete r.pairs[key]; saveQuiz(st); sfx('click'); draw();
+  } }, key)));
+  r.rights.forEach((key) => R.append(el('button', { class: 'match-btn', 'data-k': key, onclick: () => {
+    if (!r.sel) return;
+    for (const [left, right] of Object.entries(r.pairs)) if (right === key) delete r.pairs[left];
+    r.pairs[r.sel] = key; r.sel = null; saveQuiz(st); sfx('click'); draw();
+  } }, key)));
   body.append(el('p', { class: 'small muted' }, 'Apasă un termen din stânga, apoi explicația potrivită din dreapta.'), el('div', { class: 'match' }, L, R), check);
+  draw();
 }
 
-function buildPoint(q, body, finish) {
+function buildPoint(q, body, finish, hintBtn, st) {
+  const r = st.response;
   const tol = q.tol ?? 10;
-  let picked = null;
   const wrap = el('div', { class: 'visual', html: worldGridSvg() });
-  const info = el('p', { class: 'small muted' }, 'Apasă pe hartă ca să pui steagul 🚩, apoi verifică.');
-  const check = el('button', { class: 'btn primary', disabled: true, onclick: () => {
-    const ok = Math.abs(picked.lat - q.lat) <= tol && Math.abs(picked.lon - q.lon) <= tol;
-    grid.showGoal(q.lat, q.lon);
-    wrap.classList.add('locked');
-    check.remove();
-    finish(ok);
+  const info = el('p', { class: 'small muted' });
+  const check = el('button', { class: 'btn primary', onclick: () => {
+    finish(Math.abs(r.picked.lat - q.lat) <= tol && Math.abs(r.picked.lon - q.lon) <= tol); draw();
   } }, 'Verifică ✓');
   const grid = mountWorldGrid(wrap.querySelector('svg'), {
     showHover: false,
     onPick(lat, lon) {
-      if (wrap.classList.contains('locked')) return;
-      picked = { lat, lon };
-      info.textContent = `Ai ales: ${fmtCoord(lat, lon)}`;
-      check.disabled = false;
-      sfx('click');
+      if (st.answer) return;
+      r.picked = { lat, lon }; saveQuiz(st); draw(); sfx('click');
     },
   });
+  const draw = () => {
+    info.textContent = r.picked ? `Ai ales: ${fmtCoord(r.picked.lat, r.picked.lon)}` : 'Apasă pe hartă ca să pui steagul 🚩, apoi verifică.';
+    check.disabled = !r.picked;
+    if (r.picked) {
+      const pick = wrap.querySelector('.wg-pick');
+      pick.style.display = '';
+      pick.setAttribute('transform', `translate(${(r.picked.lon + 180) * 2} ${(90 - r.picked.lat) * 2})`);
+    }
+    if (st.answer) { grid.showGoal(q.lat, q.lon); wrap.classList.add('locked'); check.remove(); }
+  };
   body.append(wrap, info, check);
+  draw();
 }
 
 /* ================= RESULTS ================= */
 function renderResults(st) {
   const p = S.current();
   const ratio = st.correct / st.qs.length;
-  const res = S.recordLevel(p, st.id, st.score, ratio);
-  const newBadges = [];
-  const give = (b) => { if (S.awardBadge(p, b)) newBadges.push(b); };
+  const fresh = !st.result;
+  const res = st.result?.res || S.recordLevel(p, st.id, st.score, ratio);
+  const newBadges = st.result?.newBadges || [];
+  const give = (b) => { if (fresh && S.awardBadge(p, b)) newBadges.push(b); };
   if (ratio >= PASS) give('first');
   if (ratio === 1) give('perfect');
   if (st.bestStreak >= 5) give('streak5');
@@ -465,7 +558,10 @@ function renderResults(st) {
     }
   }
   const passed = ratio >= PASS;
-  if (passed) { sfx('level'); confetti(ratio === 1 ? 260 : 140); } else sfx('bad');
+  st.result = { res, newBadges };
+  saveQuiz(st);
+  setRoute(`results/${st.id}`, !fresh);
+  if (fresh) { if (passed) { sfx('level'); confetti(ratio === 1 ? 260 : 140); } else sfx('bad'); }
 
   render(
     topBar(),
@@ -479,7 +575,7 @@ function renderResults(st) {
       newBadges.length ? el('div', { class: 'new-badges' }, el('h3', {}, 'Insigne noi!'), newBadges.map((b) => el('div', { class: 'badge has pop' }, el('span', { class: 'b-icon' }, BADGES[b].icon), el('span', { class: 'b-name' }, BADGES[b].name)))) : null,
       el('div', { class: 'row wrap center' },
         nextAction,
-        el('button', { class: 'btn', onclick: () => startQuiz(st.id) }, '🔁 Joacă din nou'),
+        el('button', { class: 'btn', onclick: () => startQuiz(st.id, true) }, '🔁 Joacă din nou'),
         el('button', { class: 'btn', onclick: quizBack(st) }, st.id === 'final' ? '🗺️ Harta' : '← Înapoi la zonă'))),
   );
 }
@@ -496,4 +592,5 @@ function toast(text) {
 document.body.prepend(el('div', { class: 'sr-only', 'aria-hidden': 'true', html: '<svg width="0" height="0"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#fff"/></marker></defs></svg>' }));
 
 startStars(document.getElementById('stars'));
-if (S.current()) screenHome(); else screenProfiles();
+window.addEventListener('hashchange', showRoute);
+showRoute();
