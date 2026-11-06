@@ -90,19 +90,33 @@ const solarSystem = {
       <radialGradient id="sunG"><stop offset="0" stop-color="#fff7b0"/><stop offset=".5" stop-color="#ffb627"/><stop offset="1" stop-color="#ff6b00" stop-opacity=".0"/></radialGradient>
       ${PLANETS.map((p) => `<radialGradient id="pg-${p.id}" cx="35%" cy="35%"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".25" stop-color="${p.color}"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>`).join('')}
     </defs>
-    ${PLANETS.map((p) => `<circle r="${p.orbit}" fill="none" stroke="#ffffff22" stroke-dasharray="3 5"/>`).join('')}
+    ${PLANETS.map((p) => `<circle r="${p.orbit}" class="orbit-path" data-orbit="${p.id}" fill="none" stroke="#ffffff22" stroke-dasharray="3 5"/>`).join('')}
     <circle r="160" fill="none" stroke="#ffffff10" stroke-width="10" stroke-dasharray="1 4"/>
-    <circle r="46" fill="url(#sunG)"/><circle r="28" fill="#ffc83d" class="sun" data-planet="sun"/>
-    ${PLANETS.map((p, i) => `
-      <g transform="rotate(${(i * 137) % 360})"><g>
-        <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="-360 0 0" dur="${p.period * 2}s" repeatCount="indefinite"/>
-        <g class="planet" data-planet="${p.id}" tabindex="0" role="button" aria-label="${p.name}" transform="translate(${p.orbit} 0)">
+    <circle r="46" fill="url(#sunG)"/>
+    <g class="body" data-body="sun">
+      <circle r="40" class="sel-ring" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>
+      <circle r="28" fill="#ffc83d" class="sun" data-planet="sun"/>
+    </g>
+    ${PLANETS.map((p, i) => {
+      const init = (i * 137) % 360;
+      const dur = `${p.period * 2}s`;
+      const ringR = (p.id === 'saturn' ? p.r * 2.6 : p.r * 1.5) + 7;
+      return `
+      <g transform="rotate(${init})"><g>
+        <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="-360 0 0" dur="${dur}" repeatCount="indefinite"/>
+        <g class="planet body" data-planet="${p.id}" data-body="${p.id}" tabindex="0" role="button" aria-label="${p.name}" transform="translate(${p.orbit} 0)">
           <circle r="${p.r * 1.5 + 10}" fill="transparent"/>
+          <circle r="${ringR}" class="sel-ring" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4"/>
           ${p.id === 'saturn' ? `<ellipse rx="${p.r * 2.6}" ry="${p.r * 0.75}" fill="none" stroke="#e8d7a8" stroke-width="3" transform="rotate(-20)"/>` : ''}
           <circle r="${p.r * 1.5}" fill="url(#pg-${p.id})"/>
           ${p.id === 'earth' ? '<circle cx="20" r="3" fill="#ddd" class="moonDot"/>' : ''}
+          <g transform="rotate(${-init})"><g>
+            <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="${dur}" repeatCount="indefinite"/>
+            <text class="sel-label" y="${-(ringR + 8)}" text-anchor="middle">${p.name}</text>
+          </g></g>
         </g>
-      </g></g>`).join('')}
+      </g></g>`;
+    }).join('')}
   </svg>
   <div class="chips solar-chips">
     <button type="button" class="chip-btn pause-btn">⏸ Oprește</button>
@@ -123,7 +137,14 @@ const solarSystem = {
       else { svg.pauseAnimations(); pause.textContent = '▶ Pornește'; }
     });
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { svg.pauseAnimations(); pause.textContent = '▶ Pornește'; }
+    const highlight = (id) => {
+      svg.classList.add('has-sel');
+      root.querySelectorAll('[data-body]').forEach((b) => b.classList.toggle('sel', b.dataset.body === id));
+      root.querySelectorAll('[data-orbit]').forEach((o) => o.classList.toggle('sel', o.dataset.orbit === id));
+      root.querySelectorAll('.solar-chips [data-planet]').forEach((c) => c.classList.toggle('active', c.dataset.planet === id));
+    };
     const show = (id) => {
+      highlight(id);
       info.textContent = '';
       if (id === 'sun') {
         info.append(card('sun', 'Soarele', 'stea', [

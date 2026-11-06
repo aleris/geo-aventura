@@ -178,6 +178,17 @@ button:disabled { cursor: not-allowed; }
 .planet { cursor: pointer; transition: filter 0.2s; }
 .planet:hover, .planet:focus { filter: drop-shadow(0 0 8px #fff); outline: none; }
 .sun { cursor: pointer; filter: drop-shadow(0 0 18px #ffb627); }
+/* selected body in the solar system */
+.solar-svg .sel-ring, .solar-svg .sel-label { opacity: 0; pointer-events: none; }
+.solar-svg .sel-label { fill: #fff; font: 900 17px var(--font); paint-order: stroke; stroke: #0b1033; stroke-width: 4px; }
+.solar-svg .body.sel .sel-ring { opacity: 1; animation: ring-pulse 1.2s ease-in-out infinite; }
+.solar-svg .body.sel .sel-label { opacity: 1; }
+.solar-svg .body.sel { filter: drop-shadow(0 0 10px #fff); }
+.solar-svg.has-sel .planet:not(.sel) { opacity: 0.55; }
+.solar-svg .orbit-path { transition: stroke 0.25s; }
+.solar-svg .orbit-path.sel { stroke: #fde68a; stroke-width: 2.5; stroke-dasharray: none; }
+.solar-chips .chip-btn.active { background: var(--primary2); color: #0b1033; }
+@keyframes ring-pulse { 50% { stroke-opacity: 0.35; stroke-width: 5; } }
 .solar-svg { max-width: 560px; margin: 0 auto; }
 .solar-info { margin-top: 10px; min-height: 90px; }
 .planet-card { display: flex; gap: 14px; align-items: flex-start; }
