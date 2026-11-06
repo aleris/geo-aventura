@@ -1,0 +1,43 @@
+// High-quality images from Wikimedia Commons (mostly NASA / ESA / ESO, public domain or CC BY).
+// They load directly from Wikimedia. Run `npm run images` to download local copies into
+// public/img/ so the site works fully offline / without hot-linking.
+import { LOCAL_IMAGES } from './images-local.js';
+
+export const IMAGES = {
+  deepField: { file: 'Hubble_ultra_deep_field.jpg', alt: 'Hubble Ultra Deep Field – mii de galaxii', credit: 'NASA, ESA, S. Beckwith (STScI)', emoji: '🌌' },
+  bigBang: { file: 'CMB_Timeline300_no_WMAP.jpg', alt: 'Evoluția Universului de la Big Bang până azi', credit: 'NASA / WMAP Science Team', emoji: '💥' },
+  milkyWay: { file: 'ESO_-_Milky_Way.jpg', alt: 'Calea Lactee văzută de pe Pământ', credit: 'ESO / S. Brunier (CC BY 4.0)', emoji: '🌠' },
+  andromeda: { file: 'Andromeda_Galaxy_(with_h-alpha).jpg', alt: 'Galaxia Andromeda', credit: 'Adam Evans (CC BY 2.0)', emoji: '🌀' },
+  nebula: { file: 'Eagle_nebula_pillars.jpg', alt: 'Stâlpii Creației din Nebuloasa Vulturului', credit: 'NASA, ESA, J. Hester & P. Scowen', emoji: '☁️' },
+  sun: { file: "The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA's_Solar_Dynamics_Observatory_-_20100819.jpg", alt: 'Soarele', credit: 'NASA / SDO (AIA)', emoji: '☀️' },
+  mercury: { file: 'Mercury_in_true_color.jpg', alt: 'Planeta Mercur', credit: 'NASA / JHUAPL / Carnegie Institution', emoji: '🪨' },
+  venus: { file: 'Venus-real_color.jpg', alt: 'Planeta Venus', credit: 'NASA', emoji: '🟡' },
+  earth: { file: 'The_Earth_seen_from_Apollo_17.jpg', alt: 'Pământul fotografiat din Apollo 17 („Blue Marble”)', credit: 'NASA / Apollo 17', emoji: '🌍' },
+  mars: { file: 'OSIRIS_Mars_true_color.jpg', alt: 'Planeta Marte', credit: 'ESA / MPS / OSIRIS (CC BY-SA 3.0 IGO)', emoji: '🔴' },
+  jupiter: { file: 'Jupiter_and_its_shrunken_Great_Red_Spot.jpg', alt: 'Planeta Jupiter', credit: 'NASA, ESA, A. Simon (GSFC)', emoji: '🟠' },
+  saturn: { file: 'Saturn_during_Equinox.jpg', alt: 'Planeta Saturn cu inelele sale', credit: 'NASA / JPL / Space Science Institute', emoji: '🪐' },
+  uranus: { file: 'Uranus2.jpg', alt: 'Planeta Uranus', credit: 'NASA / JPL / Voyager 2', emoji: '🔵' },
+  neptune: { file: 'Neptune_Full.jpg', alt: 'Planeta Neptun', credit: 'NASA / JPL / Voyager 2', emoji: '🔵' },
+  moon: { file: 'FullMoon2010.jpg', alt: 'Luna plină', credit: 'Gregory H. Revera (CC BY-SA 3.0)', emoji: '🌕' },
+  comet: { file: 'Comet-Hale-Bopp-29-03-1997_hires_adj.jpg', alt: 'Cometa Hale-Bopp', credit: 'Philipp Salzgeber (CC BY-SA 2.0 AT)', emoji: '☄️' },
+  asteroid: { file: 'Eros_-_PIA02923_(color).jpg', alt: 'Asteroidul Eros', credit: 'NASA / JPL / JHUAPL', emoji: '🪨' },
+  crater: { file: 'Meteor_Crater_-_Arizona.jpg', alt: 'Craterul Meteor din Arizona', credit: 'USGS / D. Roddy', emoji: '🕳️' },
+  earthrise: { file: 'NASA-Apollo8-Dec24-Earthrise.jpg', alt: 'Răsăritul Pământului văzut de pe Lună (Apollo 8)', credit: 'NASA / Bill Anders', emoji: '🌏' },
+  geoid: { file: 'Geoids_sm.jpg', alt: 'Geoidul – forma reală a Pământului (exagerată)', credit: 'NASA / ESA GOCE', emoji: '🥔' },
+  axialTilt: { file: 'AxialTiltObliquity.png', alt: 'Înclinarea axei Pământului', credit: 'Dna-Dennis (CC BY 3.0)', emoji: '📐' },
+  latLong: { file: 'Latitude_and_Longitude_of_the_Earth.svg', alt: 'Latitudinea și longitudinea pe glob', credit: 'Djexplo (CC0)', emoji: '🧭' },
+  worldMap: { file: 'Whole_world_-_land_and_oceans_12000.jpg', alt: 'Harta lumii – uscat și oceane (Blue Marble)', credit: 'NASA Earth Observatory', emoji: '🗺️' },
+  greenwich: { file: 'Prime_meridian.jpg', alt: 'Linia meridianului de 0° la Greenwich', credit: 'Wikimedia Commons', emoji: '📍' },
+};
+
+export function imageUrl(key, width = 900) {
+  if (LOCAL_IMAGES[key]) return LOCAL_IMAGES[key];
+  const img = IMAGES[key];
+  if (!img) return '';
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(img.file)}?width=${width}`;
+}
+
+export function commonsPage(key) {
+  const img = IMAGES[key];
+  return img ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(img.file)}` : '';
+}

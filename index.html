@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://commons.wikimedia.org https://upload.wikimedia.org; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="description" content="GeoAventura – joc de geografie pentru clasa a V-a: Universul, Sistemul Solar, Terra, globul și harta." />
+    <meta name="theme-color" content="#0b1033" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <title>GeoAventura</title>
+  </head>
+  <body>
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div id="app" aria-live="polite"></div>
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

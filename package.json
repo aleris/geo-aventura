@@ -1,0 +1,20 @@
+{
+  "name": "geo-aventura",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Joc educativ de geografie (clasa a V-a): Universul, Sistemul Solar, Terra, Globul și harta.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "images": "node scripts/fetch-images.mjs"
+  },
+  "devDependencies": {
+    "vite": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
