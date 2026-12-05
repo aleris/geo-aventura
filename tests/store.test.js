@@ -9,7 +9,8 @@ globalThis.localStorage = {
 };
 
 const S = await import('../src/store.js');
-const { AREAS } = await import('../src/content.js');
+const { GEOGRAPHY } = await import('../src/geography.js');
+const { BIOLOGY } = await import('../src/biology.js');
 
 beforeEach(() => { mem.clear(); S._resetMemory(); });
 
@@ -30,16 +31,31 @@ test('corrupt storage does not crash', () => {
 
 test('unlock chain: levels, areas, final', () => {
   const p = S.createProfile('Ion', '🐼');
-  assert.ok(S.levelUnlocked(p, 0, 0));
-  assert.ok(!S.levelUnlocked(p, 0, 1));
-  assert.ok(!S.areaUnlocked(p, 1));
+  assert.ok(S.levelUnlocked(p, GEOGRAPHY, 0, 0));
+  assert.ok(!S.levelUnlocked(p, GEOGRAPHY, 0, 1));
+  assert.ok(!S.areaUnlocked(p, GEOGRAPHY, 1));
   S.recordLevel(p, 'univers-0', 50, 0.5); // fail
-  assert.ok(!S.levelUnlocked(p, 0, 1));
+  assert.ok(!S.levelUnlocked(p, GEOGRAPHY, 0, 1));
   S.recordLevel(p, 'univers-0', 60, 1);
-  assert.ok(S.levelUnlocked(p, 0, 1));
-  for (const a of AREAS) a.levels.forEach((_, i) => S.recordLevel(p, `${a.id}-${i}`, 80, 0.8));
-  assert.ok(S.areaUnlocked(p, 3));
-  assert.ok(S.finalUnlocked(p));
+  assert.ok(S.levelUnlocked(p, GEOGRAPHY, 0, 1));
+  for (const a of GEOGRAPHY.areas) a.levels.forEach((_, i) => S.recordLevel(p, `${a.id}-${i}`, 80, 0.8));
+  assert.ok(S.areaUnlocked(p, GEOGRAPHY, 3));
+  assert.ok(S.finalUnlocked(p, GEOGRAPHY));
+});
+
+test('courses unlock independently and their progress survives reload', () => {
+  const p = S.createProfile('Ana', '🦊');
+  for (const a of GEOGRAPHY.areas) a.levels.forEach((_, i) => S.recordLevel(p, `${a.id}-${i}`, 80, 0.8));
+  assert.ok(!S.finalUnlocked(p, BIOLOGY));
+  assert.ok(!S.areaUnlocked(p, BIOLOGY, 1));
+  const bio = BIOLOGY.areas[0];
+  bio.levels.forEach((_, i) => S.recordLevel(p, `${bio.id}-${i}`, 70, 0.7));
+  S.recordLevel(p, BIOLOGY.final.id, 90, 1);
+  S._resetMemory();
+  const loaded = S.current();
+  assert.ok(S.areaUnlocked(loaded, BIOLOGY, 1));
+  assert.ok(loaded.levels[BIOLOGY.final.id].passed);
+  assert.ok(S.finalUnlocked(loaded, GEOGRAPHY));
 });
 
 test('points use best score only, reset clears progress', () => {
@@ -52,7 +68,7 @@ test('points use best score only, reset clears progress', () => {
   assert.equal(S.points(p), 60 + 20 + 25);
   S.resetProfile(p.id);
   assert.equal(S.points(p), 0);
-  assert.ok(!S.levelUnlocked(p, 0, 1));
+  assert.ok(!S.levelUnlocked(p, GEOGRAPHY, 0, 1));
 });
 
 test('stars thresholds', () => {

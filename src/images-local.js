@@ -24,5 +24,21 @@ export const LOCAL_IMAGES = {
   "axialTilt": "./img/axialTilt.png",
   "latLong": "./img/latLong.png",
   "worldMap": "./img/worldMap.jpg",
-  "greenwich": "./img/greenwich.jpg"
+  "greenwich": "./img/greenwich.jpg",
+  "microscopePhoto": "./img/microscopePhoto.jpg",
+  "labWork": "./img/labWork.jpg",
+  "glassware": "./img/glassware.jpg",
+  "magnifier": "./img/magnifier.jpg",
+  "parameciumPhoto": "./img/parameciumPhoto.jpg",
+  "amoebaPhoto": "./img/amoebaPhoto.jpg",
+  "euglenaPhoto": "./img/euglenaPhoto.jpg",
+  "ecoli": "./img/ecoli.jpg",
+  "streptococcus": "./img/streptococcus.jpg",
+  "nostoc": "./img/nostoc.jpg",
+  "lactobacillus": "./img/lactobacillus.jpg",
+  "herbarium": "./img/herbarium.jpg",
+  "sweepNet": "./img/sweepNet.jpg",
+  "insectCollection": "./img/insectCollection.jpg",
+  "binoculars": "./img/binoculars.jpg",
+  "petri": "./img/petri.jpg"
 };

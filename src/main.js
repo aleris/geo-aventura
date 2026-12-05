@@ -1,9 +1,10 @@
-import { AREAS, FINAL, BADGES, RANKS, PASS, levelId } from './content.js';
+import { COMMON_BADGES, BADGES, RANKS, PASS, levelId, courseFor, findArea, findLevel } from './courses.js';
 import { IMAGES, imageUrl, commonsPage } from './images.js';
 import { VISUALS, worldGridSvg, mountWorldGrid, fmtCoord } from './visuals.js';
 import * as S from './store.js';
 import { startStars, confetti, sfx } from './fx.js';
 import { readPage, savePage, clearProfile } from './session.js';
+import { DOMAINS, milestoneLabel } from './domains.js';
 
 const app = document.getElementById('app');
 
@@ -14,7 +15,7 @@ function el(tag, attrs = {}, ...kids) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else if (k === 'class') n.className = v;
-    else if (k === 'html') n.innerHTML = v; // only for static, trusted content from content.js / visuals.js
+    else if (k === 'html') n.innerHTML = v; // only for static, trusted content from the course modules / visuals.js
     else n.setAttribute(k, v === true ? '' : v);
   }
   for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
@@ -52,16 +53,21 @@ function showRoute() {
   }
   S.selectProfile(profileId);
   if (parts.length === 3 && page === 'home') return screenHome();
-  const idx = AREAS.findIndex((a) => a.id === id);
-  if (idx >= 0 && S.areaUnlocked(S.current(), idx)) {
-    if (parts.length === 4 && page === 'area') return screenArea(idx);
-    if (parts.length === 5 && page === 'lesson' && /^\d+$/.test(step) && Number(step) < AREAS[idx].lessons.length) return screenLesson(idx, Number(step));
+  if (page === 'domain') {
+    const d = DOMAINS.find((x) => x.id === id);
+    if (d && parts.length === 4) return screenDomain(d);
+    const m = d?.milestones.find((x) => x.id === step);
+    if (m && parts.length === 5) return openMilestone(d, m);
+  }
+  const area = findArea(id);
+  if (area && S.areaUnlocked(S.current(), area.course, area.idx)) {
+    const { course, idx } = area;
+    if (parts.length === 4 && page === 'area') return screenArea(course, idx);
+    if (parts.length === 5 && page === 'lesson' && /^\d+$/.test(step) && lessonStepOpen(course.areas[idx], Number(step))) return screenLesson(course, idx, Number(step));
   }
   if (parts.length === 4 && (page === 'quiz' || page === 'results')) {
-    const levelParts = id.split('-');
-    const [aid, level] = levelParts;
-    const ai = AREAS.findIndex((a) => a.id === aid);
-    const allowed = id === 'final' ? S.finalUnlocked(S.current()) : levelParts.length === 2 && ai >= 0 && /^(0|[1-9]\d*)$/.test(level) && Number(level) < AREAS[ai].levels.length && S.levelUnlocked(S.current(), ai, Number(level));
+    const lv = findLevel(id);
+    const allowed = lv && (lv.final ? S.finalUnlocked(S.current(), lv.course) : S.levelUnlocked(S.current(), lv.course, lv.idx, lv.level));
     if (allowed) {
       const st = readPage(pageKey(`quiz/${id}`));
       if (st && st.id === id && Array.isArray(st.qs) && st.qs.length && Number.isInteger(st.i) && st.i >= 0 && st.i <= st.qs.length) {
@@ -174,59 +180,109 @@ function confirmBox(text, ok) {
   dlg.showModal();
 }
 
-/* ================= HOME / MAP ================= */
+/* ================= HOME / SUBJECTS ================= */
 function screenHome() {
   const p = S.current();
   if (!p) return screenProfiles();
   setRoute('home');
-  const nodes = AREAS.map((a, idx) => {
-    const unlocked = S.areaUnlocked(p, idx);
+  render(
+    topBar(),
+    el('h1', { class: 'page-t', tabindex: '-1' }, `Salut, ${p.name}! 👋`),
+    el('p', { class: 'muted center' }, 'Alege materia pe care vrei s-o explorezi.'),
+    el('div', { class: 'domain-grid' }, DOMAINS.map((d) => el('button', {
+      class: 'area-node', style: `--c:${d.color}`, onclick: () => { sfx('click'); screenDomain(d); },
+    },
+    el('span', { class: 'area-img domain' }, el('span', { class: 'area-emoji' }, d.emoji)),
+    el('span', { class: 'area-txt' },
+      el('span', { class: 'area-n' }, 'Materie'),
+      el('b', {}, d.title),
+      el('span', { class: 'small muted' }, d.tagline),
+      el('span', { class: 'small muted' }, `📅 Actualizat: ${milestoneLabel(d.milestones.at(-1).id)}`))))),
+    el('section', { class: 'card settings' },
+      el('h3', {}, '⚙️ Setări'),
+      el('div', { class: 'row wrap' },
+        el('button', { class: 'btn', onclick: () => { sfx('click'); screenProfiles(); } }, '👥 Schimbă jucătorul'),
+        el('button', { class: 'btn danger', onclick: () => confirmBox(`Resetezi tot progresul lui ${p.name}? Vei putea juca totul din nou de la început.`, () => { clearProfile(p.id); S.resetProfile(p.id); screenHome(); }) }, '🔄 Resetează progresul'))),
+  );
+}
+
+function screenDomain(d) {
+  setRoute(`domain/${d.id}`);
+  render(
+    topBar(screenHome),
+    el('h1', { class: 'page-t', tabindex: '-1' }, `${d.emoji} ${d.title}`),
+    el('p', { class: 'muted center' }, 'Alege etapa. Fiecare etapă conține materialele adăugate în luna respectivă.'),
+    el('div', { class: 'levels' }, d.milestones.map((m, i) => el('button', { class: 'card level', onclick: () => { sfx('click'); openMilestone(d, m); } },
+      el('span', { class: 'lvl-n' }, i + 1),
+      el('span', { class: 'lvl-txt' }, el('b', {}, milestoneLabel(m.id)), el('span', { class: 'small muted' }, m.summary ?? 'Materialele vor fi adăugate în curând.'))))),
+  );
+}
+
+// Milestones with a course open its map; any other milestone shows an empty page until its content is added.
+function openMilestone(d, m) {
+  const course = courseFor(d.id, m.id);
+  return course ? screenCourse(course) : screenMilestone(d, m);
+}
+
+function screenMilestone(d, m) {
+  setRoute(`domain/${d.id}/${m.id}`);
+  render(
+    topBar(() => screenDomain(d)),
+    el('h1', { class: 'page-t', tabindex: '-1' }, `${d.emoji} ${d.title}`),
+    el('p', { class: 'muted center' }, milestoneLabel(m.id)),
+  );
+}
+
+/* ================= COURSE MAP ================= */
+function screenCourse(course) {
+  const p = S.current();
+  const d = DOMAINS.find((x) => x.id === course.domain);
+  const { areas, final } = course;
+  setRoute(`domain/${course.domain}/${course.milestone}`);
+  const nodes = areas.map((a, idx) => {
+    const unlocked = S.areaUnlocked(p, course, idx);
     const done = S.areaComplete(p, a);
     const st = a.levels.reduce((s, _, i) => s + S.levelState(p, a.id, i).stars, 0);
     return el('button', {
       class: `area-node ${unlocked ? '' : 'locked'} ${done ? 'done' : ''}`,
       style: `--c:${a.color}`,
       disabled: !unlocked,
-      onclick: () => { sfx('click'); screenArea(idx); },
+      onclick: () => { sfx('click'); screenArea(course, idx); },
       'aria-label': `${a.title}${unlocked ? '' : ' (blocat)'}`,
     },
     el('span', { class: 'area-img', style: `background-image:url("${imageUrl(a.cover, 500)}")` }, el('span', { class: 'area-emoji' }, unlocked ? a.emoji : '🔒')),
     el('span', { class: 'area-txt' },
       el('span', { class: 'area-n' }, `Zona ${idx + 1}`),
       el('b', {}, a.title),
-      el('span', { class: 'small muted' }, unlocked ? a.tagline : `Termină „${AREAS[idx - 1].title}” ca să deblochezi`),
-      stars(st, 9)));
+      el('span', { class: 'small muted' }, unlocked ? a.tagline : `Termină „${areas[idx - 1].title}” ca să deblochezi`),
+      stars(st, a.levels.length * 3)));
   });
-  const fu = S.finalUnlocked(p);
-  const fin = p.levels.final;
+  const fu = S.finalUnlocked(p, course);
+  const fin = p.levels[final.id];
   nodes.push(el('button', {
-    class: `area-node final ${fu ? '' : 'locked'} ${fin?.passed ? 'done' : ''}`, style: `--c:${FINAL.color}`, disabled: !fu,
-    onclick: () => { sfx('click'); startQuiz('final'); },
+    class: `area-node final ${fu ? '' : 'locked'} ${fin?.passed ? 'done' : ''}`, style: `--c:${final.color}`, disabled: !fu,
+    onclick: () => { sfx('click'); startQuiz(final.id); },
   },
-  el('span', { class: 'area-img trophy' }, el('span', { class: 'area-emoji' }, fu ? FINAL.emoji : '🔒')),
-  el('span', { class: 'area-txt' }, el('span', { class: 'area-n' }, 'Boss final'), el('b', {}, FINAL.title),
-    el('span', { class: 'small muted' }, fu ? `${FINAL.count} întrebări amestecate din toate zonele` : 'Se deblochează după toate cele 4 zone'),
+  el('span', { class: 'area-img trophy' }, el('span', { class: 'area-emoji' }, fu ? final.emoji : '🔒')),
+  el('span', { class: 'area-txt' }, el('span', { class: 'area-n' }, 'Boss final'), el('b', {}, final.title),
+    el('span', { class: 'small muted' }, fu ? `${final.count} întrebări amestecate din toate zonele` : `Se deblochează după toate cele ${areas.length} zone`),
     stars(fin?.stars || 0))));
 
   render(
-    topBar(),
-    el('h1', { class: 'page-t', tabindex: '-1' }, `Salut, ${p.name}! 👋`),
+    topBar(() => screenDomain(d)),
+    el('h1', { class: 'page-t', tabindex: '-1' }, `${d.emoji} ${d.title} · ${milestoneLabel(course.milestone)}`),
     el('p', { class: 'muted center' }, 'Alege o zonă. Treci un nivel cu cel puțin 60% răspunsuri corecte ca să-l deblochezi pe următorul.'),
     el('div', { class: 'space-path' }, nodes),
-    badgesSection(p),
-    el('section', { class: 'card settings' },
-      el('h3', {}, '⚙️ Setări'),
-      el('div', { class: 'row wrap' },
-        el('button', { class: 'btn', onclick: () => { sfx('click'); screenProfiles(); } }, '👥 Schimbă jucătorul'),
-        el('button', { class: 'btn danger', onclick: () => confirmBox(`Resetezi tot progresul lui ${p.name}? Vei putea juca totul din nou de la început.`, () => { clearProfile(p.id); S.resetProfile(p.id); screenHome(); }) }, '🔄 Resetează progresul'))),
-    el('footer', { class: 'foot tiny muted' }, 'Imagini: NASA, ESA, ESO și autori de pe Wikimedia Commons (vezi sursa sub fiecare imagine).'),
+    badgesSection(p, course),
+    el('footer', { class: 'foot tiny muted' }, course.credits),
   );
 }
 
-function badgesSection(p) {
+function badgesSection(p, course) {
+  const badges = Object.entries({ ...COMMON_BADGES, ...course.badges });
   return el('section', { class: 'card' },
-    el('h3', {}, `🏅 Insigne (${p.badges.length}/${Object.keys(BADGES).length})`),
-    el('div', { class: 'badges' }, Object.entries(BADGES).map(([id, b]) => {
+    el('h3', {}, `🏅 Insigne (${badges.filter(([id]) => p.badges.includes(id)).length}/${badges.length})`),
+    el('div', { class: 'badges' }, badges.map(([id, b]) => {
       const has = p.badges.includes(id);
       return el('div', { class: 'badge' + (has ? ' has' : ''), title: b.desc }, el('span', { class: 'b-icon' }, has ? b.icon : '❔'), el('span', { class: 'b-name' }, b.name), el('span', { class: 'tiny muted' }, b.desc));
     })),
@@ -235,22 +291,23 @@ function badgesSection(p) {
 }
 
 /* ================= AREA ================= */
-function screenArea(idx) {
+function screenArea(course, idx) {
   const p = S.current();
-  const a = AREAS[idx];
+  const a = course.areas[idx];
   setRoute(`area/${a.id}`);
   const read = p.lessons.includes(a.id);
+  const checked = a.lessons.some((L) => L.check);
   render(
-    topBar(screenHome),
+    topBar(() => screenCourse(course)),
     el('section', { class: 'area-hero', style: `--c:${a.color}` },
       figure(a.cover),
       el('div', { class: 'area-hero-txt' }, el('h1', { tabindex: '-1' }, `${a.emoji} ${a.title}`), el('p', {}, a.tagline))),
-    el('button', { class: 'card lesson-btn' + (read ? ' read' : ''), onclick: () => { sfx('click'); screenLesson(idx, 0); } },
+    el('button', { class: 'card lesson-btn' + (read ? ' read' : ''), onclick: () => { sfx('click'); screenLesson(course, idx, 0); } },
       el('span', { class: 'big-emoji' }, '📖'),
-      el('span', {}, el('b', {}, 'Lecția'), el('br'), el('span', { class: 'small muted' }, read ? 'Citită ✓ – o poți reciti oricând' : `${a.lessons.length} pagini cu imagini · +20 XP`))),
+      el('span', {}, el('b', {}, 'Lecția'), el('br'), el('span', { class: 'small muted' }, read ? 'Citită ✓ – o poți reciti oricând' : `${a.lessons.length} pagini cu imagini${checked ? ' și întrebări de verificare' : ''} · +20 XP`))),
     el('div', { class: 'levels' }, a.levels.map((lv, i) => {
       const st = S.levelState(p, a.id, i);
-      const un = S.levelUnlocked(p, idx, i);
+      const un = S.levelUnlocked(p, course, idx, i);
       return el('button', { class: `card level ${un ? '' : 'locked'} ${st.passed ? 'done' : ''}`, disabled: !un, onclick: () => { sfx('click'); startQuiz(levelId(a.id, i)); } },
         el('span', { class: 'lvl-n' }, un ? i + 1 : '🔒'),
         el('span', { class: 'lvl-txt' }, el('b', {}, lv.title), el('span', { class: 'small muted' }, `${lv.questions.length} întrebări${st.best ? ` · record ${st.best} XP` : ''}`)),
@@ -260,42 +317,131 @@ function screenArea(idx) {
 }
 
 /* ================= LESSON ================= */
-function screenLesson(idx, step) {
-  const a = AREAS[idx];
+// Pages with `check` questions open the next page only after every one is answered correctly.
+// A wrong answer hides the question behind a hint and a short pause, then it comes back reshuffled.
+// Finished lessons can be reread freely. Answers live in the tab session, like quiz attempts.
+const RETRY_SECONDS = 5;
+const checkKey = (a, step) => pageKey(`lesson/${a.id}/${step}/check`);
+
+function pageSolved(a, step) {
+  const solved = readPage(checkKey(a, step))?.solved || [];
+  return (a.lessons[step].check || []).every((_, k) => solved[k] === true);
+}
+
+function lessonStepOpen(a, step) {
+  if (step >= a.lessons.length) return false;
+  if (S.current().lessons.includes(a.id)) return true;
+  for (let i = 0; i < step; i++) if (!pageSolved(a, i)) return false;
+  return true;
+}
+
+function screenLesson(course, idx, step) {
+  const a = course.areas[idx];
   const L = a.lessons[step];
   setRoute(`lesson/${a.id}/${step}`);
   const last = step === a.lessons.length - 1;
+  const reviewing = S.current().lessons.includes(a.id);
   const finish = () => {
     const p = S.current();
     const first = S.markLesson(p, a.id);
-    if (AREAS.every((x) => p.lessons.includes(x.id))) S.awardBadge(p, 'reader') && toast(`${BADGES.reader.icon} Insignă nouă: ${BADGES.reader.name}`);
+    const reader = course.badges[course.reader];
+    if (course.areas.every((x) => p.lessons.includes(x.id)) && S.awardBadge(p, course.reader)) toast(`${reader.icon} Insignă nouă: ${reader.name}`);
     if (first) { sfx('level'); toast('📖 Lecție terminată: +20 XP'); }
-    screenArea(idx);
+    screenArea(course, idx);
   };
+  const next = last
+    ? el('button', { class: 'btn primary', onclick: finish }, 'Gata! ✓')
+    : el('button', { class: 'btn primary', onclick: () => { sfx('click'); screenLesson(course, idx, step + 1); } }, 'Înainte →');
+  const updateNext = () => {
+    const open = reviewing || pageSolved(a, step);
+    next.disabled = !open;
+    next.title = open ? '' : 'Răspunde corect la întrebările de verificare';
+  };
+  updateNext();
   render(
-    topBar(() => screenArea(idx)),
+    topBar(() => screenArea(course, idx)),
     el('div', { class: 'lesson-progress' }, a.lessons.map((_, i) => el('i', { class: i <= step ? 'on' : '' }))),
     el('article', { class: 'card lesson' },
       el('h2', { tabindex: '-1' }, `${a.emoji} ${L.title}`),
-      el('p', { class: 'lesson-text', html: L.text }),
+      el('div', { class: 'lesson-text', html: L.text }),
       L.vis ? visual(L.vis) : null,
       L.img ? figure(L.img) : null),
+    L.check ? lessonChecks(a, step, reviewing, updateNext) : null,
     el('div', { class: 'row between' },
-      el('button', { class: 'btn', disabled: step === 0, onclick: () => screenLesson(idx, step - 1) }, '← Înapoi'),
+      el('button', { class: 'btn', disabled: step === 0, onclick: () => screenLesson(course, idx, step - 1) }, '← Înapoi'),
       el('span', { class: 'muted' }, `${step + 1} / ${a.lessons.length}`),
-      last ? el('button', { class: 'btn primary', onclick: finish }, 'Gata! ✓') : el('button', { class: 'btn primary', onclick: () => { sfx('click'); screenLesson(idx, step + 1); } }, 'Înainte →')),
+      next),
   );
+}
+
+function lessonChecks(a, step, reviewing, onSolved) {
+  const key = checkKey(a, step);
+  const gate = readPage(key) || {};
+  gate.solved ||= []; gate.tries ||= []; gate.wait ||= [];
+  const save = () => savePage(key, gate);
+  const checks = a.lessons[step].check;
+  return el('section', { class: 'card checks' },
+    el('h3', {}, '🧠 Verifică-ți atenția'),
+    el('p', { class: 'small muted' }, reviewing
+      ? 'Ai terminat lecția – întrebările te ajută să recapitulezi.'
+      : `Răspunde corect ${checks.length > 1 ? `la toate cele ${checks.length} întrebări` : 'la întrebare'} ca să mergi mai departe.`),
+    checks.map((q, k) => checkQuestion(q, k, gate, save, onSolved)));
+}
+
+function checkQuestion(q, k, gate, save, onSolved) {
+  const wrap = el('div', { class: 'check' });
+  const head = () => [el('p', { class: 'check-q' }, q.q), q.img ? figure(q.img, { small: true, quiz: true }) : null, q.vis ? visual(q.vis) : null];
+
+  const showLocked = () => {
+    const retry = el('button', { class: 'btn', disabled: true, onclick: () => { gate.wait[k] = 0; gate.tries[k] = null; save(); sfx('click'); show(); } });
+    wrap.replaceChildren(el('p', { class: 'check-q' }, q.q),
+      el('div', { class: 'fb bad' }, el('b', {}, 'Nu chiar… 🤔'), el('span', {}, 'Recitește lecția de mai sus și încearcă din nou.')),
+      el('p', { class: 'ex' }, '💡 Indiciu: ', q.hint),
+      retry);
+    const tick = () => {
+      const left = Math.ceil((gate.wait[k] - Date.now()) / 1000);
+      retry.disabled = left > 0;
+      retry.textContent = left > 0 ? `🔁 Încearcă din nou (${left})` : '🔁 Încearcă din nou';
+      if (left > 0) setTimeout(tick, 250);
+    };
+    tick();
+  };
+
+  const show = () => {
+    if (gate.wait[k]) return showLocked();
+    const st = gate.tries[k] ||= { response: {}, answer: null, hints: 0 };
+    const body = el('div', { class: 'q-body' });
+    const feedback = el('div', { class: 'feedback', 'aria-live': 'polite' });
+    const solved = () => feedback.replaceChildren(el('div', { class: 'fb ok' }, el('b', {}, 'Corect! ✅')), q.ex ? el('p', { class: 'ex' }, '💡 ', q.ex) : '');
+    const finish = (ok) => {
+      if (st.answer || gate.wait[k]) return;
+      if (ok) {
+        st.answer = { ok: true };
+        gate.solved[k] = true;
+        save(); sfx('ok'); solved(); onSolved();
+      } else {
+        gate.wait[k] = Date.now() + RETRY_SECONDS * 1000;
+        gate.tries[k] = null;
+        save(); sfx('bad'); showLocked();
+      }
+    };
+    if (gate.solved[k]) st.answer ||= { ok: true };
+    BUILDERS[q.t](q, body, finish, el('button'), st, save);
+    wrap.replaceChildren(...head().filter(Boolean), body, feedback);
+    if (st.answer) solved();
+  };
+  show();
+  return wrap;
 }
 
 /* ================= QUIZ ================= */
 function questionsFor(id) {
-  if (id === 'final') {
-    const all = AREAS.flatMap((a) => a.levels.flatMap((l) => l.questions));
-    return shuffle(all).slice(0, FINAL.count);
+  const lv = findLevel(id);
+  if (lv.final) {
+    const all = lv.course.areas.flatMap((a) => a.levels.flatMap((l) => l.questions));
+    return shuffle(all).slice(0, lv.course.final.count);
   }
-  const [areaId, i] = id.split('-');
-  const a = AREAS.find((x) => x.id === areaId);
-  return shuffle(a.levels[Number(i)].questions);
+  return shuffle(lv.course.areas[lv.idx].levels[lv.level].questions);
 }
 
 function startQuiz(id, restart = false) {
@@ -307,11 +453,9 @@ function startQuiz(id, restart = false) {
 }
 
 function quizBack(st) {
-  if (st.id === 'final') return screenHome;
-  const idx = AREAS.findIndex((a) => a.id === st.id.split('-')[0]);
-  return () => screenArea(idx);
+  const lv = findLevel(st.id);
+  return lv.final ? () => screenCourse(lv.course) : () => screenArea(lv.course, lv.idx);
 }
-
 
 function saveQuiz(st) { savePage(pageKey(`quiz/${st.id}`), st); }
 function renderQuestion(st) {
@@ -354,12 +498,12 @@ function renderQuestion(st) {
 
   const hintBtn = el('button', { class: 'btn small hint', disabled: st.hints < 1 || q.t !== 'mc', title: 'Elimină două variante greșite (o dată pe nivel)' }, `🪄 50/50 (${st.hints})`);
 
-  const builders = { mc: buildMC, tf: buildTF, order: buildOrder, match: buildMatch, point: buildPoint };
-  builders[q.t](q, body, finish, hintBtn, st);
+  BUILDERS[q.t](q, body, finish, hintBtn, st, () => saveQuiz(st));
   if (st.answer) showFeedback();
   saveQuiz(st);
 
-  const title = st.id === 'final' ? FINAL.title : (() => { const [aid, i] = st.id.split('-'); const a = AREAS.find((x) => x.id === aid); return `${a.emoji} ${a.levels[i].title}`; })();
+  const lv = findLevel(st.id);
+  const title = lv.final ? lv.course.final.title : `${lv.course.areas[lv.idx].emoji} ${lv.course.areas[lv.idx].levels[lv.level].title}`;
   render(
     topBar(() => confirmBox('Ieși din nivel? Progresul se păstrează în această filă.', quizBack(st))),
     el('div', { class: 'quiz-head' },
@@ -387,7 +531,7 @@ function correctAnswerText(q) {
   return '';
 }
 
-function buildMC(q, body, finish, hintBtn, st) {
+function buildMC(q, body, finish, hintBtn, st, save) {
   const r = st.response;
   r.options ||= shuffle(q.o.map((_, i) => i));
   r.hidden ||= [];
@@ -412,13 +556,13 @@ function buildMC(q, body, finish, hintBtn, st) {
     st.hints--; r.usedHint = true;
     r.hidden = shuffle(r.options.filter((index) => index !== q.a)).slice(0, 2);
     hintBtn.textContent = `🪄 50/50 (${st.hints})`;
-    saveQuiz(st); draw(); sfx('click');
+    save(); draw(); sfx('click');
   });
   draw();
   body.append(el('div', { class: 'options' }, ...buttons));
 }
 
-function buildTF(q, body, finish, hintBtn, st) {
+function buildTF(q, body, finish, hintBtn, st, save) {
   const r = st.response;
   const draw = () => body.querySelectorAll('button').forEach((button) => {
     const value = button.dataset.v === 'true';
@@ -434,7 +578,7 @@ function buildTF(q, body, finish, hintBtn, st) {
   draw();
 }
 
-function buildOrder(q, body, finish, hintBtn, st) {
+function buildOrder(q, body, finish, hintBtn, st, save) {
   const r = st.response;
   if (!r.pool) {
     r.pool = shuffle(q.items);
@@ -446,12 +590,12 @@ function buildOrder(q, body, finish, hintBtn, st) {
   const check = el('button', { class: 'btn primary', onclick: () => {
     finish(r.chosen.every((x, i) => x === q.items[i])); draw();
   } }, 'Verifică ✓');
-  const undo = el('button', { class: 'btn', onclick: () => { r.chosen.pop(); saveQuiz(st); draw(); } }, '↩ Anulează');
+  const undo = el('button', { class: 'btn', onclick: () => { r.chosen.pop(); save(); draw(); } }, '↩ Anulează');
   const draw = () => {
     slots.textContent = '';
     q.items.forEach((_, i) => slots.append(el('li', { class: (r.chosen[i] ? 'filled' : '') + (st.answer ? r.chosen[i] === q.items[i] ? ' right' : ' wrong' : '') }, r.chosen[i] || '…')));
     chips.textContent = '';
-    r.pool.filter((x) => !r.chosen.includes(x)).forEach((x) => chips.append(el('button', { class: 'chip-btn', onclick: () => { r.chosen.push(x); saveQuiz(st); sfx('click'); draw(); } }, x)));
+    r.pool.filter((x) => !r.chosen.includes(x)).forEach((x) => chips.append(el('button', { class: 'chip-btn', onclick: () => { r.chosen.push(x); save(); sfx('click'); draw(); } }, x)));
     check.disabled = r.chosen.length !== q.items.length;
     undo.disabled = r.chosen.length === 0;
     if (st.answer) { chips.remove(); check.remove(); undo.remove(); }
@@ -460,7 +604,7 @@ function buildOrder(q, body, finish, hintBtn, st) {
   draw();
 }
 
-function buildMatch(q, body, finish, hintBtn, st) {
+function buildMatch(q, body, finish, hintBtn, st, save) {
   const r = st.response;
   r.lefts ||= shuffle(q.pairs.map((p) => p[0]));
   r.rights ||= shuffle(q.pairs.map((p) => p[1]));
@@ -493,18 +637,18 @@ function buildMatch(q, body, finish, hintBtn, st) {
   };
   r.lefts.forEach((key) => L.append(el('button', { class: 'match-btn', 'data-k': key, onclick: () => {
     r.sel = r.sel === key ? null : key;
-    delete r.pairs[key]; saveQuiz(st); sfx('click'); draw();
+    delete r.pairs[key]; save(); sfx('click'); draw();
   } }, key)));
   r.rights.forEach((key) => R.append(el('button', { class: 'match-btn', 'data-k': key, onclick: () => {
     if (!r.sel) return;
     for (const [left, right] of Object.entries(r.pairs)) if (right === key) delete r.pairs[left];
-    r.pairs[r.sel] = key; r.sel = null; saveQuiz(st); sfx('click'); draw();
+    r.pairs[r.sel] = key; r.sel = null; save(); sfx('click'); draw();
   } }, key)));
-  body.append(el('p', { class: 'small muted' }, 'Apasă un termen din stânga, apoi explicația potrivită din dreapta.'), el('div', { class: 'match' }, L, R), check);
+  body.append(el('p', { class: 'small muted' }, q.vis ? 'Apasă un număr din stânga, apoi denumirea potrivită din dreapta.' : 'Apasă un termen din stânga, apoi explicația potrivită din dreapta.'), el('div', { class: 'match' }, L, R), check);
   draw();
 }
 
-function buildPoint(q, body, finish, hintBtn, st) {
+function buildPoint(q, body, finish, hintBtn, st, save) {
   const r = st.response;
   const tol = q.tol ?? 10;
   const wrap = el('div', { class: 'visual', html: worldGridSvg() });
@@ -516,7 +660,7 @@ function buildPoint(q, body, finish, hintBtn, st) {
     showHover: false,
     onPick(lat, lon) {
       if (st.answer) return;
-      r.picked = { lat, lon }; saveQuiz(st); draw(); sfx('click');
+      r.picked = { lat, lon }; save(); draw(); sfx('click');
     },
   });
   const draw = () => {
@@ -533,6 +677,9 @@ function buildPoint(q, body, finish, hintBtn, st) {
   draw();
 }
 
+// Each builder renders one question type into `body`, calls finish(ok, usedHint?) once answered and save() after partial input.
+const BUILDERS = { mc: buildMC, tf: buildTF, order: buildOrder, match: buildMatch, point: buildPoint };
+
 /* ================= RESULTS ================= */
 function renderResults(st) {
   const p = S.current();
@@ -544,17 +691,19 @@ function renderResults(st) {
   if (ratio >= PASS) give('first');
   if (ratio === 1) give('perfect');
   if (st.bestStreak >= 5) give('streak5');
-  if (st.id === 'final' && ratio >= PASS) give('final');
+  const lv = findLevel(st.id);
+  const { course } = lv;
+  if (lv.final && ratio >= PASS) give(course.final.id);
   let nextAction = null;
-  if (st.id !== 'final') {
-    const [aid, iStr] = st.id.split('-'); const i = Number(iStr);
-    const idx = AREAS.findIndex((a) => a.id === aid);
-    const a = AREAS[idx];
+  if (!lv.final) {
+    const { idx, level: i } = lv;
+    const a = course.areas[idx];
     if (S.areaComplete(p, a)) give(a.id);
     if (ratio >= PASS) {
-      if (i < a.levels.length - 1) nextAction = el('button', { class: 'btn primary', onclick: () => startQuiz(levelId(aid, i + 1)) }, `Nivelul următor: ${a.levels[i + 1].title} →`);
-      else if (idx < AREAS.length - 1) nextAction = el('button', { class: 'btn primary', onclick: () => screenArea(idx + 1) }, `🔓 Zonă nouă: ${AREAS[idx + 1].emoji} ${AREAS[idx + 1].title} →`);
-      else nextAction = el('button', { class: 'btn primary', onclick: screenHome }, '🏆 Marele Test e deblocat!');
+      const nextArea = course.areas[idx + 1];
+      if (i < a.levels.length - 1) nextAction = el('button', { class: 'btn primary', onclick: () => startQuiz(levelId(a.id, i + 1)) }, `Nivelul următor: ${a.levels[i + 1].title} →`);
+      else if (nextArea) nextAction = el('button', { class: 'btn primary', onclick: () => screenArea(course, idx + 1) }, `🔓 Zonă nouă: ${nextArea.emoji} ${nextArea.title} →`);
+      else nextAction = el('button', { class: 'btn primary', onclick: () => screenCourse(course) }, `${course.final.emoji} ${course.final.title} e deblocat!`);
     }
   }
   const passed = ratio >= PASS;
@@ -576,7 +725,7 @@ function renderResults(st) {
       el('div', { class: 'row wrap center' },
         nextAction,
         el('button', { class: 'btn', onclick: () => startQuiz(st.id, true) }, '🔁 Joacă din nou'),
-        el('button', { class: 'btn', onclick: quizBack(st) }, st.id === 'final' ? '🗺️ Harta' : '← Înapoi la zonă'))),
+        el('button', { class: 'btn', onclick: quizBack(st) }, lv.final ? '🗺️ Harta' : '← Înapoi la zonă'))),
   );
 }
 

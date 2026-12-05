@@ -1,15 +1,9 @@
-// Learning content extracted & expanded from the class materials:
+// Geography – November 2026. Learning content extracted & expanded from the class materials:
 //  1. Universul – aspecte generale   2. Sistemul Solar
 //  3. Terra – o planetă a Sistemului Solar   4. Globul geografic și harta. Coordonatele geografice
-//
-// Question types:
-//  mc    { q, o:[...], a:index, img?, vis?, ex }
-//  tf    { q, a:true|false, img?, ex }
-//  order { q, items:[...in correct order], ex }
-//  match { q, pairs:[[left,right],...], ex }
-//  point { q, lat, lon, tol?, ex }   – click on the world grid
+// Course shape and question types are documented in courses.js.
 
-export const AREAS = [
+const AREAS = [
   {
     id: 'univers',
     title: 'Universul',
@@ -234,34 +228,26 @@ export const AREAS = [
   },
 ];
 
-export const FINAL = {
-  id: 'final',
-  title: 'Marele Test',
-  emoji: '🏆',
-  color: '#f472b6',
-  tagline: 'Întrebări din toate lecțiile',
-  count: 15,
+export const GEOGRAPHY = {
+  domain: 'geografie',
+  milestone: '2026-11',
+  areas: AREAS,
+  final: {
+    id: 'final',
+    title: 'Marele Test',
+    emoji: '🏆',
+    color: '#f472b6',
+    tagline: 'Întrebări din toate lecțiile',
+    count: 15,
+  },
+  reader: 'reader',
+  badges: {
+    reader: { icon: '📚', name: 'Șoricel de bibliotecă', desc: 'Ai citit toate lecțiile de geografie' },
+    univers: { icon: '🌌', name: 'Stăpânul Universului', desc: 'Ai terminat zona Universul' },
+    solar: { icon: '☀️', name: 'Prietenul Soarelui', desc: 'Ai terminat zona Sistemul Solar' },
+    terra: { icon: '🌍', name: 'Gardianul Terrei', desc: 'Ai terminat zona Terra' },
+    harta: { icon: '🧭', name: 'Cartograf', desc: 'Ai terminat zona Globul și harta' },
+    final: { icon: '🏆', name: 'Campion GeoAventura', desc: 'Ai trecut Marele Test de geografie' },
+  },
+  credits: 'Imagini: NASA, ESA, ESO și autori de pe Wikimedia Commons (vezi sursa sub fiecare imagine).',
 };
-
-export const RANKS = [
-  { min: 0, name: 'Cadet spațial', icon: '🧑‍🚀' },
-  { min: 150, name: 'Explorator', icon: '🔭' },
-  { min: 400, name: 'Astronaut', icon: '🚀' },
-  { min: 700, name: 'Comandant', icon: '🛸' },
-  { min: 1000, name: 'Maestru Geograf', icon: '👑' },
-];
-
-export const BADGES = {
-  first: { icon: '🌟', name: 'Prima misiune', desc: 'Ai terminat primul nivel' },
-  perfect: { icon: '💯', name: 'Perfect!', desc: 'Toate răspunsurile corecte la un nivel' },
-  streak5: { icon: '🔥', name: 'În flăcări', desc: '5 răspunsuri corecte la rând' },
-  reader: { icon: '📚', name: 'Șoricel de bibliotecă', desc: 'Ai citit toate lecțiile' },
-  univers: { icon: '🌌', name: 'Stăpânul Universului', desc: 'Ai terminat zona Universul' },
-  solar: { icon: '☀️', name: 'Prietenul Soarelui', desc: 'Ai terminat zona Sistemul Solar' },
-  terra: { icon: '🌍', name: 'Gardianul Terrei', desc: 'Ai terminat zona Terra' },
-  harta: { icon: '🧭', name: 'Cartograf', desc: 'Ai terminat zona Globul și harta' },
-  final: { icon: '🏆', name: 'Campion GeoAventura', desc: 'Ai trecut Marele Test' },
-};
-
-export const PASS = 0.6; // 60% correct to pass a level & unlock the next one
-export const levelId = (areaId, i) => `${areaId}-${i}`;

@@ -1,5 +1,5 @@
 // Profiles & progress, persisted in localStorage (no login).
-import { AREAS, BADGES, RANKS, PASS, levelId } from './content.js';
+import { BADGES, RANKS, PASS, LEVEL_IDS, levelId } from './courses.js';
 
 const KEY = 'geoaventura:v1';
 const AVATARS = ['🧑‍🚀', '👩‍🚀', '🦊', '🐼', '🐱', '🐶', '🦄', '🐸', '🐧', '🦁', '🐙', '🤖'];
@@ -16,7 +16,7 @@ function sanitizeProfile(p) {
   const levels = {};
   if (p.levels && typeof p.levels === 'object') {
     for (const [k, v] of Object.entries(p.levels)) {
-      if (!/^[a-z]+-\d$|^final$/.test(k) || !v || typeof v !== 'object') continue;
+      if (!LEVEL_IDS.has(k) || !v || typeof v !== 'object') continue;
       levels[k] = {
         best: Math.max(0, Math.min(10000, Number(v.best) || 0)),
         stars: Math.max(0, Math.min(3, Math.floor(Number(v.stars) || 0))),
@@ -105,14 +105,14 @@ export const levelState = (p, areaId, i) => p?.levels[levelId(areaId, i)] || { b
 
 export function areaComplete(p, area) { return area.levels.every((_, i) => levelState(p, area.id, i).passed); }
 
-export function areaUnlocked(p, idx) { return idx === 0 || areaComplete(p, AREAS[idx - 1]); }
+export function areaUnlocked(p, course, idx) { return idx === 0 || areaComplete(p, course.areas[idx - 1]); }
 
-export function levelUnlocked(p, areaIdx, i) {
-  if (!areaUnlocked(p, areaIdx)) return false;
-  return i === 0 || levelState(p, AREAS[areaIdx].id, i - 1).passed;
+export function levelUnlocked(p, course, areaIdx, i) {
+  if (!areaUnlocked(p, course, areaIdx)) return false;
+  return i === 0 || levelState(p, course.areas[areaIdx].id, i - 1).passed;
 }
 
-export const finalUnlocked = (p) => AREAS.every((a) => areaComplete(p, a));
+export const finalUnlocked = (p, course) => course.areas.every((a) => areaComplete(p, a));
 
 export function markLesson(p, key) {
   if (!p.lessons.includes(key)) { p.lessons.push(key); save(); return true; }

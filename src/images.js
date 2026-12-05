@@ -1,4 +1,4 @@
-// High-quality images from Wikimedia Commons (mostly NASA / ESA / ESO, public domain or CC BY).
+// High-quality images from Wikimedia Commons (NASA / ESA / ESO, CDC, USDA and other public domain or CC BY / CC BY-SA authors).
 // Local copies are bundled in public/img/ so lessons do not depend on Wikimedia hot-linking.
 // Run `npm run images` to refresh them; source and attribution links stay on Commons.
 import { LOCAL_IMAGES } from './images-local.js';
@@ -28,6 +28,23 @@ export const IMAGES = {
   latLong: { file: 'Latitude_and_Longitude_of_the_Earth.svg', alt: 'Latitudinea și longitudinea pe glob', credit: 'Djexplo (CC0)', emoji: '🧭' },
   worldMap: { file: 'Whole_world_-_land_and_oceans_12000.jpg', alt: 'Harta lumii – uscat și oceane (Blue Marble)', credit: 'NASA Earth Observatory', emoji: '🗺️' },
   greenwich: { file: 'Prime_meridian.jpg', alt: 'Linia meridianului de 0° la Greenwich', credit: 'Wikimedia Commons', emoji: '📍' },
+  // Biology – December 2026
+  microscopePhoto: { file: 'Compound Microscope (cropped).JPG', alt: 'Microscop optic școlar, cu oglindă', credit: 'Acagastya (CC0)', emoji: '🔬' },
+  labWork: { file: 'Giulia usa il microscopio.jpg', alt: 'Elevă în halat lucrând la microscop în laboratorul de biologie', credit: 'Silviaelzi (CC BY 4.0)', emoji: '🧑‍🔬' },
+  glassware: { file: 'Laboratory Glasswares.jpg', alt: 'Vase de sticlă din laborator: pahare, eprubete, baloane', credit: 'Ajay Kumar Chaurasiya (CC BY-SA 4.0)', emoji: '🧪' },
+  magnifier: { file: 'Magnifying glass2.jpg', alt: 'Lupă care mărește un timbru', credit: 'Heptagon (public domain)', emoji: '🔍' },
+  parameciumPhoto: { file: 'Paramecium caudatum Ehrenberg, 1833.jpg', alt: 'Parameci (Paramecium caudatum) la microscop', credit: 'Deuterostome (CC BY-SA 3.0)', emoji: '🥿' },
+  amoebaPhoto: { file: 'Amoeba proteus with many pseudopodia.jpg', alt: 'Amiba (Amoeba proteus) cu multe pseudopode; se văd nucleul și vacuola contractilă', credit: 'SmallRex (CC BY-SA 4.0)', emoji: '🫧' },
+  euglenaPhoto: { file: 'Euglena gracilis Augentierchen 20969.jpg', alt: 'Euglene văzute la microscop, pe ecranul unui calculator', credit: 'Michael KR (CC BY-SA 4.0)', emoji: '🟢' },
+  ecoli: { file: 'Escherichia coli (SEM).jpg', alt: 'Bacterii Escherichia coli (bacili) la microscopul electronic', credit: 'CDC / E. Sowers, J. Carr (public domain)', emoji: '🦠' },
+  streptococcus: { file: 'Streptococcus pyogenes 01.jpg', alt: 'Streptococi – coci așezați în lanț', credit: 'CDC (public domain)', emoji: '🔗' },
+  nostoc: { file: 'Cyanobacteria Nostoc commune.jpg', alt: 'Cianobacterii: colonie de Nostoc', credit: 'Holger Krisp (CC BY 3.0)', emoji: '🟦' },
+  lactobacillus: { file: 'Lactobacillus delbrueckii subsp. bulgaricus in yogurt.jpg', alt: 'Bacterii lactice (Lactobacillus) din iaurt, la microscop', credit: 'Bondarev.gal (CC BY 4.0)', emoji: '🥛' },
+  herbarium: { file: 'Nepeta cataria herbarium specimen by Joseph Witry.jpg', alt: 'Planșă de ierbar: plantă presată și uscată, cu etichetă', credit: "Musée national d'histoire naturelle Luxembourg (CC BY 4.0)", emoji: '🌿' },
+  sweepNet: { file: 'Sweep-net.jpg', alt: 'Fileu entomologic pentru prins insecte', credit: 'Kieren (CC BY 3.0)', emoji: '🦋' },
+  insectCollection: { file: 'Insect specimen drawer New Zealand Arthropod Collection.jpg', alt: 'Insectar: colecție de insecte prinse în ace', credit: 'Siobhan Leachman (CC0)', emoji: '🪲' },
+  binoculars: { file: 'BINOCULARS.jpg', alt: 'Binoclu', credit: 'BORNTHISWAYMEDIA (CC BY-SA 4.0)', emoji: '🔭' },
+  petri: { file: 'Enterobacter cloacae MacConkey colonies 93.jpg', alt: 'Colonii de bacterii crescute într-o placă Petri', credit: 'A doubt (CC BY-SA 4.0)', emoji: '🧫' },
 };
 
 export function imageUrl(key, width = 900) {

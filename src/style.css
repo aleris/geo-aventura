@@ -119,6 +119,9 @@ button:disabled { cursor: not-allowed; }
 .area-txt { display: flex; flex-direction: column; gap: 2px; }
 .area-txt b { font-size: 1.25rem; }
 .area-n { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c); font-weight: 900; }
+.domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 20px 0; }
+.domain-grid .area-node { width: 100%; align-self: stretch; }
+.area-img.domain { background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, #1e293b), #0b1033); }
 .stars { letter-spacing: 1px; font-size: 1.05rem; }
 .stars .on { color: var(--gold); text-shadow: 0 0 8px #fbbf2499; }
 .stars .off { color: rgba(255, 255, 255, 0.2); }
@@ -220,6 +223,49 @@ button:disabled { cursor: not-allowed; }
 .lesson h2 { font-size: 1.6rem; }
 .lesson-text { font-size: 1.12rem; }
 .lesson-text b { color: #fde68a; }
+.lesson-text ul, .lesson-text ol { margin: 8px 0; padding-left: 22px; }
+.lesson-text li { margin: 4px 0; }
+.lesson-text p { margin: 8px 0; }
+
+/* lesson checkpoints */
+.checks { border-left: 6px solid var(--primary2); }
+.checks h3 { margin: 0 0 4px; }
+.check { padding: 12px 0; border-top: 1px solid var(--card-b); }
+.check:first-of-type { border-top: 0; }
+.check-q { font-size: 1.15rem; font-weight: 800; margin: 4px 0 8px; }
+.check .options { margin-top: 8px; }
+.check .fb.bad + .ex { margin-bottom: 10px; }
+
+/* labeled drawings: names (lesson), hide (self-test), quiz (numbers) */
+.lbl-line { stroke: #e2e8f0; stroke-width: 1.5; opacity: 0.85; }
+.lbl-pt { fill: #fff; }
+.lbl-badge { fill: var(--primary); stroke: #fff; stroke-width: 2; }
+.lbl-num { fill: #fff; font: 900 13px var(--font); }
+.lbl-name, .lbl-q { fill: #f8fafc; font: 800 15px var(--font); paint-order: stroke; stroke: #0b1033; stroke-width: 4px; }
+.lbl-q { fill: var(--primary2); font-size: 18px; }
+.drawing .lbl-badge, .drawing .lbl-num, .drawing .lbl-q { display: none; }
+.drawing.quiz .lbl-badge, .drawing.quiz .lbl-num { display: inline; }
+.drawing.quiz .lbl-name { display: none; }
+.drawing.hide .lbl { cursor: pointer; }
+.drawing.hide .lbl:not(.shown) .lbl-name { display: none; }
+.drawing.hide .lbl:not(.shown) .lbl-q { display: inline; }
+.drawing-tools { margin-top: 8px; }
+.drawing-tip { margin: 6px 0 0; }
+.beam { animation: beam 1.2s linear infinite; }
+@keyframes beam { to { stroke-dashoffset: -18; } }
+
+.magnify { display: flex; flex-direction: column; gap: 8px; }
+.magnify .row { gap: 8px; align-items: center; }
+.magnify .chip-btn.active { background: var(--primary2); color: #0b1033; }
+.magnify-out { margin: 4px 0 0; font-weight: 900; color: var(--gold); }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tool { display: flex; flex-direction: column; gap: 4px; }
+.tool-i { font-size: 1.8rem; }
+.table-wrap { overflow-x: auto; }
+.compare { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.compare th, .compare td { padding: 8px 10px; border-bottom: 1px solid var(--card-b); text-align: left; vertical-align: top; }
+.compare thead th { color: var(--gold); }
+.compare tbody th { color: var(--primary2); white-space: nowrap; }
 
 /* ---------- quiz ---------- */
 .quiz-head { display: flex; justify-content: space-between; font-weight: 800; }
