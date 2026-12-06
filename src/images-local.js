@@ -40,5 +40,9 @@ export const LOCAL_IMAGES = {
   "sweepNet": "./img/sweepNet.jpg",
   "insectCollection": "./img/insectCollection.jpg",
   "binoculars": "./img/binoculars.jpg",
-  "petri": "./img/petri.jpg"
+  "petri": "./img/petri.jpg",
+  "passportStamps": "./img/passportStamps.jpg",
+  "packing": "./img/packing.jpg",
+  "gardenGirl": "./img/gardenGirl.jpg",
+  "runner": "./img/runner.jpg"
 };

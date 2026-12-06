@@ -17,8 +17,9 @@
 //  point { q, lat, lon, tol?, ex }   – click on the world grid
 import { GEOGRAPHY } from './geography.js';
 import { BIOLOGY } from './biology.js';
+import { ENGLISH } from './english.js';
 
-export const COURSES = [GEOGRAPHY, BIOLOGY];
+export const COURSES = [GEOGRAPHY, BIOLOGY, ENGLISH];
 
 export const RANKS = [
   { min: 0, name: 'Cadet spațial', icon: '🧑‍🚀' },

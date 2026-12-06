@@ -14,6 +14,13 @@ export const DOMAINS = [
       { id: '2026-12', summary: 'Laboratorul de biologie, metode de investigare, Regnul Monera (bacteriile), Regnul Protista (euglena, amiba, parameciul)' },
     ],
   },
+  {
+    id: 'engleza', title: 'Engleză', emoji: '🇬🇧', color: '#a78bfa',
+    tagline: 'Present Perfect Simple și Present Perfect Continuous',
+    milestones: [
+      { id: '2026-12', summary: 'Present Perfect Simple și Present Perfect Continuous: formă, folosire, diferențe și un text de lectură' },
+    ],
+  },
 ];
 
 const MONTH = new Intl.DateTimeFormat('ro-RO', { month: 'long', year: 'numeric', timeZone: 'UTC' });

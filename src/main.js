@@ -105,8 +105,10 @@ function visual(key) {
   return box;
 }
 
+// `n` comes in half steps; a half star shows its left half lit.
 function stars(n, total = 3) {
-  return el('span', { class: 'stars', 'aria-label': `${n} din ${total} stele` }, ...Array.from({ length: total }, (_, i) => el('span', { class: i < n ? 'on' : 'off' }, '★')));
+  const fill = (i) => (n >= i + 1 ? 'on' : n >= i + 0.5 ? 'half' : 'off');
+  return el('span', { class: 'stars', 'aria-label': `${String(n).replace('.', ',')} din ${total} stele` }, ...Array.from({ length: total }, (_, i) => el('span', { class: fill(i) }, '★')));
 }
 
 function topBar(back) {

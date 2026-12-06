@@ -45,6 +45,11 @@ export const IMAGES = {
   insectCollection: { file: 'Insect specimen drawer New Zealand Arthropod Collection.jpg', alt: 'Insectar: colecție de insecte prinse în ace', credit: 'Siobhan Leachman (CC0)', emoji: '🪲' },
   binoculars: { file: 'BINOCULARS.jpg', alt: 'Binoclu', credit: 'BORNTHISWAYMEDIA (CC BY-SA 4.0)', emoji: '🔭' },
   petri: { file: 'Enterobacter cloacae MacConkey colonies 93.jpg', alt: 'Colonii de bacterii crescute într-o placă Petri', credit: 'A doubt (CC BY-SA 4.0)', emoji: '🧫' },
+
+  passportStamps: { file: 'Passport stamps france israel.jpg', alt: 'Ștampile de intrare și ieșire într-un pașaport', credit: 'Evan (CC BY 2.0)', emoji: '🛂' },
+  packing: { file: 'Packing for a Family Vacation.jpg', alt: 'Bagaj făcut pentru vacanță: haine și jucării într-o valiză', credit: 'Familydestinationsguide.com (CC BY 2.0)', emoji: '🧳' },
+  gardenGirl: { file: 'Young girl planting seedlings in the garden at summer sunny day.jpg', alt: 'Fetiță care plantează flori în grădină', credit: 'Shixart1985 (CC BY 2.0)', emoji: '🌱' },
+  runner: { file: 'Runner kneels on the ground after finishing a marathon on a city street in the morning time.jpg', alt: 'Alergător obosit, în genunchi, după un maraton', credit: 'Shixart1985 (CC BY 2.0)', emoji: '🏃' },
 };
 
 export function imageUrl(key, width = 900) {

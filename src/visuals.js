@@ -2,6 +2,7 @@
 // Each visual: { html(): string, mount?(rootEl): void }  – all markup here is static/trusted.
 import { imageUrl } from './images.js';
 import { BIO_VISUALS } from './visuals-bio.js';
+import { ENGLISH_VISUALS } from './visuals-english.js';
 
 export const PLANETS = [
   { id: 'mercury', name: 'Mercur', color: '#a8a29e', r: 5, orbit: 62, period: 8, kind: 'telurică', diam: '4 879 km', moons: '0', year: '88 de zile', fact: 'Cea mai mică planetă și cea mai apropiată de Soare.' },
@@ -494,4 +495,5 @@ export const VISUALS = {
   hierarchy, galaxyShapes, lightTravel, solarSystem, planetSizes,
   earthShape, axisTilt, motions, globeGrid, hemispheres, mapElements, mapScale, coordExplorer,
   ...BIO_VISUALS,
+  ...ENGLISH_VISUALS,
 };

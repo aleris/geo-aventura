@@ -19,7 +19,7 @@ function sanitizeProfile(p) {
       if (!LEVEL_IDS.has(k) || !v || typeof v !== 'object') continue;
       levels[k] = {
         best: Math.max(0, Math.min(10000, Number(v.best) || 0)),
-        stars: Math.max(0, Math.min(3, Math.floor(Number(v.stars) || 0))),
+        stars: Math.max(0, Math.min(3, Math.round((Number(v.stars) || 0) * 2) / 2)),
         passed: !!v.passed,
       };
     }
@@ -124,7 +124,13 @@ export function awardBadge(p, id) {
   return false;
 }
 
-export const starsFor = (ratio) => (ratio >= 1 ? 3 : ratio >= 0.8 ? 2 : ratio >= PASS ? 1 : 0);
+// Ratings go up in half stars: 1 star at the PASS threshold, 3 for a perfect score, and half a star
+// for every quarter of the way in between (with PASS = 60%: 70% → 1.5, 80% → 2, 90% → 2.5).
+// Whole percentages keep float noise (0.7 - 0.6 < 0.1) from dropping a half star.
+export function starsFor(ratio) {
+  const pct = Math.round(ratio * 100), pass = Math.round(PASS * 100);
+  return pct < pass ? 0 : 1 + Math.floor(((pct - pass) * 4) / (100 - pass)) / 2;
+}
 
 // Records a finished level. Returns { improved, newlyPassed, stars }.
 export function recordLevel(p, id, score, ratio) {

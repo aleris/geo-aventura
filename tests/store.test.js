@@ -55,6 +55,7 @@ test('courses unlock independently and their progress survives reload', () => {
   const loaded = S.current();
   assert.ok(S.areaUnlocked(loaded, BIOLOGY, 1));
   assert.ok(loaded.levels[BIOLOGY.final.id].passed);
+  assert.equal(loaded.levels[`${bio.id}-0`].stars, 1.5, 'half stars survive reload');
   assert.ok(S.finalUnlocked(loaded, GEOGRAPHY));
 });
 
@@ -71,9 +72,15 @@ test('points use best score only, reset clears progress', () => {
   assert.ok(!S.levelUnlocked(p, GEOGRAPHY, 0, 1));
 });
 
-test('stars thresholds', () => {
+test('stars go up in halves between the pass mark and a perfect score', () => {
   assert.equal(S.starsFor(0.5), 0);
+  assert.equal(S.starsFor(4 / 7), 0);
   assert.equal(S.starsFor(0.6), 1);
-  assert.equal(S.starsFor(0.85), 2);
+  assert.equal(S.starsFor(0.7), 1.5);
+  assert.equal(S.starsFor(0.75), 1.5);
+  assert.equal(S.starsFor(0.8), 2);
+  assert.equal(S.starsFor(7 / 8), 2);
+  assert.equal(S.starsFor(0.9), 2.5);
+  assert.equal(S.starsFor(19 / 20), 2.5);
   assert.equal(S.starsFor(1), 3);
 });
